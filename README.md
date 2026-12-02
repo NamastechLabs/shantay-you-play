@@ -202,7 +202,7 @@ Friends use the live Supabase project, so test status changes (Werk Room → Run
 
 3. `pnpm dev:local` runs the app against the local DB. Plain `pnpm dev` keeps using `.env` (live).
 4. Sign in with email and password, or use the "Dev: entrar como…" widget. Every seeded account uses the password `password123` and a fake `@local.test` email (the first name of the real participant): jurados `fran@` and `carlos@`; concursantes `participante@`, `daniel@`, `toni@`, `victor@`, `luis@`, `matthew@` and `paula@`; special guest `carol@`.
-5. The seed is a snapshot of the live data (same participants, runways, looks, groups and votes; only emails and logins are faked). Sign in as a jurado and use `/admin` to move a runway to any status.
+5. The seed is a snapshot of the live data (same participants, runways, looks, groups and votes; only emails and logins are faked). Sign in as a jurado and use `/admin/runways` to move a runway to any status.
 6. `pnpm db:reset` restores the seed data. `pnpm db:stop` shuts it down. Studio is disabled by default; remove `studio` from the `-x` list in `db:start` to get it on http://127.0.0.1:54323.
 
 ### Debugging the local database on a phone

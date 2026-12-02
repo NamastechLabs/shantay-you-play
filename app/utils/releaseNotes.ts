@@ -18,6 +18,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.20.0',
+    date: '2026-12-02',
+    title: 'Llegan las temporadas',
+    features: [
+      'El juego se organiza ahora en temporadas: cada una agrupa sus semanas y tiene sus propias participantes.',
+      'En la página de inicio verás en qué temporada estás, delante del número de semana.',
+      'El jurado puede crear temporadas, decidir cuántas pasarelas tienen y elegir qué reinas participan en cada una.',
+      'Solo las reinas de la temporada pueden subir sus looks y votar en sus pasarelas.',
+      'El menú del jurado se reorganiza: Temporadas, Pasarelas y Participantes, separados de Semanas pasadas, Ayuda y Novedades.',
+    ],
+  },
+  {
     version: '0.19.0',
     date: '2026-11-24',
     title: 'Una página de inicio más clara cuando hay varias categorías',

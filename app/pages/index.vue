@@ -8,6 +8,8 @@ import type { SummaryBand, SummaryQueen } from '~/components/RunwayVotingSummary
 
 interface OpenRunway extends Pick<Tables<'runways'>, 'id' | 'week_number' | 'runway_date' | 'status' | 'top_three_revealed'> {
   categories: Pick<Tables<'categories'>, 'id' | 'title' | 'intro_text' | 'kind'>[]
+  /** The active season (the queries only return runways of it) */
+  seasons: Pick<Tables<'seasons'>, 'name'>
 }
 
 interface MyLook {
@@ -47,7 +49,7 @@ interface RunwayAction {
   label: string
 }
 
-const RUNWAY_COLUMNS ='id, week_number, runway_date, status, top_three_revealed, categories(id, title, intro_text, kind)'
+const RUNWAY_COLUMNS ='id, week_number, runway_date, status, top_three_revealed, categories(id, title, intro_text, kind), seasons!inner(status, name)'
 
 const supabase = useSupabaseClient()
 const { loadTopThree, loadWinners, loadBandResult } = useRunwayResults()
@@ -66,6 +68,7 @@ const { data, error, refresh } = await useAsyncData('home', async (): Promise<Ho
   const { data: runways, error } = await supabase
     .from('runways')
     .select(RUNWAY_COLUMNS)
+    .eq('seasons.status', 'active')
     .in('status', ['werk_room', 'runway', 'voting', 'reveal'])
     .order('week_number', { ascending: false })
     .order('created_at', { referencedTable: 'categories', ascending: true })
@@ -189,6 +192,7 @@ async function loadPreviousWeek(): Promise<HomeData['previousWeek']> {
   const { data: closed, error: closedError } = await supabase
     .from('runways')
     .select(RUNWAY_COLUMNS)
+    .eq('seasons.status', 'active')
     .eq('status', 'closed')
     .order('week_number', { ascending: false })
     .order('created_at', { referencedTable: 'categories', ascending: true })
@@ -519,7 +523,7 @@ function primaryAction(runway: OpenRunway): RunwayAction | null {
         </p>
         <!-- The date and time only matter while the countdown runs (Werk Room); after that they are in the past -->
         <p class="kicker week-hero__when">
-          Semana {{ weekRunway.week_number }}<template v-if="weekRunway.status === 'werk_room'"> · {{ formatRunwayDate(weekRunway.runway_date) }}</template>
+          <span class="week-hero__part">{{ weekRunway.seasons.name }}</span> · <span class="week-hero__part">Semana {{ weekRunway.week_number }}</span><template v-if="weekRunway.status === 'werk_room'"> · <span class="week-hero__part">{{ formatRunwayDate(weekRunway.runway_date) }}</span></template>
         </p>
         <StatusBadge :status="weekRunway.status" />
       </div>
@@ -733,7 +737,7 @@ function primaryAction(runway: OpenRunway): RunwayAction | null {
     <NuxtLink to="/runways/past" class="row row--link past-link">
       <span class="row__main">
         <span class="row__title">Semanas pasadas</span>
-        <span class="muted">Revive cada pasarela de la temporada.</span>
+        <span class="muted">Revive cada pasarela de {{ weekRunway?.seasons.name ?? 'la temporada' }}.</span>
       </span>
       <span aria-hidden="true">→</span>
     </NuxtLink>
@@ -866,6 +870,11 @@ function primaryAction(runway: OpenRunway): RunwayAction | null {
 
 .week-hero__when {
   color: var(--color-text-muted);
+}
+
+// Season, week and date wrap as whole pieces on narrow screens, never in the middle
+.week-hero__part {
+  white-space: nowrap;
 }
 
 // Wider screens: the kicker on its own line, then the date and the status badge side by side

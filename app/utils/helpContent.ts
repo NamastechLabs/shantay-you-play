@@ -41,7 +41,7 @@ export const HELP_COPY = {
     jurado: {
       title: 'Si eres del jurado',
       points: [
-        'Prepara la semana, sus categorías, los grupos y las participantes desde el «Panel del jurado».',
+        'Prepara la semana, sus categorías, los grupos y las participantes desde «Pasarelas», «Temporadas» y «Participantes», en el menú.',
         'Cambia la semana de etapa cuando toque: todas lo verán al instante.',
         'Sube el vídeo de introducción de la pasarela antes de abrirla.',
         'En la revelación, pulsa «Revelar el Top 3 de la semana» cuando toque.',
@@ -70,7 +70,7 @@ export const HELP_COPY = {
   rolesTitle: 'Dos tipos de reina',
   roles: [
     { title: 'Concursante', text: 'Sube sus looks, desfila, vota y compite por la corona de la semana.' },
-    { title: 'Jurado', text: 'Gestiona semanas, categorías, subcategorías (opcionales, solo en categorías individuales: al menos una por reina; puede asignar o liberar la de cualquier reina), grupos y participantes, sube el vídeo de introducción de la pasarela (vertical 9:16, MP4, máximo 50 MB; reemplaza al anterior) cambia la etapa de cada pasarela (para pasar del Werk Room a la Pasarela, cada grupo de una categoría grupal necesita al menos una foto) y descarga un ZIP de la semana (datos y fotos) para escribir los comentarios con una IA. También desfila, pero sus looks no se votan ni puntúan. Sus looks y presentaciones, igual que los de las invitadas especiales, están en «Mis looks». En las categorías grupales vota qué grupo gana.' },
+    { title: 'Jurado', text: 'Gestiona temporadas (cada una con sus participantes y un máximo opcional de pasarelas; solo hay una activa a la vez), semanas, categorías, subcategorías (opcionales, solo en categorías individuales: al menos una por reina; puede asignar o liberar la de cualquier reina), grupos y participantes, sube el vídeo de introducción de la pasarela (vertical 9:16, MP4, máximo 50 MB; reemplaza al anterior) cambia la etapa de cada pasarela (para pasar del Werk Room a la Pasarela, cada grupo de una categoría grupal necesita al menos una foto) y descarga un ZIP de la semana (datos y fotos) para escribir los comentarios con una IA. También desfila, pero sus looks no se votan ni puntúan. Sus looks y presentaciones, igual que los de las invitadas especiales, están en «Mis looks». En las categorías grupales vota qué grupo gana.' },
   ] satisfies HelpFact[],
 
   stagesTitle: 'Las etapas de cada semana',
@@ -196,7 +196,8 @@ export const HELP_COPY = {
     { title: 'Mi foto de grupo no se sube', text: 'Las fotos de grupo deben ser apaisadas, en formato 16:9 o 5:3. Recórtala con el editor de tu móvil y vuelve a subirla.' },
     { title: '¿Dónde están «Mi perfil», «Mis looks» y «Salir»?', text: 'En el móvil, pulsa tu foto de arriba a la derecha: se abre un panel con tu nombre, «Mi perfil», «Mis looks» y «Salir». Las demás páginas (semanas pasadas, ayuda, novedades y las del jurado) el cambio de tema y «Instalar app» (si la app aún no está instalada) están en el botón de las tres rayas de arriba a la izquierda. En pantallas grandes todo está en el menú con tu nombre, arriba a la derecha.' },
     { title: '¿Puedo cambiar mi nombre drag?', text: 'Claro, en «Mi perfil». Es el nombre que verán todas en la pasarela y en el Top 3.' },
-    { title: '¿Por qué no veo la semana nueva?', text: 'Porque sigue en borrador. Cuando el jurado la pase al Werk Room, aparecerá.' },
+    { title: '¿Qué es una temporada?', text: 'Es el conjunto de semanas (pasarelas) que se juegan con las mismas participantes. En la página de inicio y en «Semanas pasadas» solo ves la temporada activa. Para subir looks y votar tienes que estar en la temporada: si no puedes, pídele al jurado que te añada en «Temporadas».' },
+    { title: '¿Por qué no veo la semana nueva?', text: 'Porque sigue en borrador, o porque pertenece a una temporada que aún no está activa. Cuando el jurado la pase al Werk Room dentro de la temporada activa, aparecerá.' },
   ] satisfies HelpFact[],
 
   backHome: 'Volver a la pasarela',

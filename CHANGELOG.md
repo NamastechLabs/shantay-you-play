@@ -5,6 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-02
+
+### Added
+
+- Seasons: a new `seasons` entity (name, optional total of runways, status draft/active/closed) groups runways, and each season has its own participants (`season_participants`). Judges manage them at `/admin/seasons` and `/admin/seasons/[id]`, and pick the season when creating a runway. Only one season can be active; a season cannot exceed its total of runways; only members of the season can upload looks and vote (judges and special guests are exempt). Existing runways and contestants move to an initial active "Temporada 1". Adds a migration (DRG-31)
+
+### Changed
+
+- Runway week numbers are unique per season instead of globally. The homepage, past runways, `/semana/[week]` pages and the commentary endpoint only use the active season; the judge's looks screen lists the season's queens. `/admin/participants` stays the general directory (DRG-31)
+- The homepage shows the season name in front of the week ("Temporada 1 · Semana 8 · …", wrapping in whole pieces on phones) and in the "Semanas pasadas" link (DRG-31)
+- Admin lists (participants, seasons, season participants) use the same table as the runways list, stacked as cards on phones (DRG-31)
+- The runway admin page shows its season (linked to the season page) above the week title (DRG-31)
+
 ## [0.19.0] - 2026-11-24
 
 ### Changed

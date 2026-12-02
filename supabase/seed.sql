@@ -86,15 +86,19 @@ values
   ('13a31e3e-704e-4363-bc98-f6c2ce422651', 'Carol', 'carol@local.test', 'invitado', '2026-11-07T14:18:08.183809+00:00', '2026-11-07T17:00:02.981115+00:00', 'Lolita Montiel', '9487616e-5bbf-43a5-bd7e-bb8c5ee8ab1c', null);
 
 -- runways
-INSERT INTO "public"."runways" ("id", "week_number", "runway_date", "status", "created_at", "updated_at", "top_three_revealed") VALUES
-	('70d7201c-645f-4b78-9f4b-41b2d6dcbb9b', 3, '2026-10-11 09:00:00+00', 'closed', '2026-11-03 16:12:09.021822+00', '2026-11-03 19:34:51.940876+00', false),
-	('42467692-4510-4147-b84c-f8147b4ba12d', 4, '2026-10-19 18:00:00+00', 'closed', '2026-11-02 19:57:31.841957+00', '2026-11-03 19:36:37.800935+00', false),
-	('db8fefbe-e6f0-4bc9-af4b-d852b573d65d', 5, '2026-10-25 10:00:00+00', 'closed', '2026-11-02 15:43:08.938502+00', '2026-11-03 19:37:59.776637+00', false),
-	('a4764bee-62cc-40c1-8045-9e5cb0b2eb69', 7, '2026-11-08 10:00:00+00', 'closed', '2026-11-03 17:23:06.025725+00', '2026-11-12 23:06:17.127629+00', false),
-	('73471a75-6101-4d06-b4ad-02eb45b25e8d', 8, '2026-11-15 10:00:00+00', 'werk_room', '2026-11-08 17:27:55.307707+00', '2026-11-12 23:06:21.885782+00', false),
-	('143ca48e-0702-483c-8db0-b77dc6f732e4', 2, '2026-10-04 10:00:00+00', 'closed', '2026-11-03 16:11:14.591205+00', '2026-11-03 19:42:02.479669+00', false),
-	('0d9e8ce9-024e-4207-a792-3023a4aaa482', 6, '2026-11-01 10:00:00+00', 'closed', '2026-11-02 07:44:41.511548+00', '2026-11-04 18:47:19.138222+00', false),
-	('bee91d18-609a-4823-987a-d21198734411', 1, '2026-09-29 17:00:00+00', 'closed', '2026-11-03 16:10:37.851641+00', '2026-11-03 19:30:07.452103+00', false);
+INSERT INTO "public"."runways" ("id", "week_number", "runway_date", "status", "created_at", "updated_at", "top_three_revealed", "season_id") VALUES
+	('70d7201c-645f-4b78-9f4b-41b2d6dcbb9b', 3, '2026-10-11 09:00:00+00', 'closed', '2026-11-03 16:12:09.021822+00', '2026-11-03 19:34:51.940876+00', false, (SELECT id FROM public.seasons LIMIT 1)),
+	('42467692-4510-4147-b84c-f8147b4ba12d', 4, '2026-10-19 18:00:00+00', 'closed', '2026-11-02 19:57:31.841957+00', '2026-11-03 19:36:37.800935+00', false, (SELECT id FROM public.seasons LIMIT 1)),
+	('db8fefbe-e6f0-4bc9-af4b-d852b573d65d', 5, '2026-10-25 10:00:00+00', 'closed', '2026-11-02 15:43:08.938502+00', '2026-11-03 19:37:59.776637+00', false, (SELECT id FROM public.seasons LIMIT 1)),
+	('a4764bee-62cc-40c1-8045-9e5cb0b2eb69', 7, '2026-11-08 10:00:00+00', 'closed', '2026-11-03 17:23:06.025725+00', '2026-11-12 23:06:17.127629+00', false, (SELECT id FROM public.seasons LIMIT 1)),
+	('73471a75-6101-4d06-b4ad-02eb45b25e8d', 8, '2026-11-15 10:00:00+00', 'werk_room', '2026-11-08 17:27:55.307707+00', '2026-11-12 23:06:21.885782+00', false, (SELECT id FROM public.seasons LIMIT 1)),
+	('143ca48e-0702-483c-8db0-b77dc6f732e4', 2, '2026-10-04 10:00:00+00', 'closed', '2026-11-03 16:11:14.591205+00', '2026-11-03 19:42:02.479669+00', false, (SELECT id FROM public.seasons LIMIT 1)),
+	('0d9e8ce9-024e-4207-a792-3023a4aaa482', 6, '2026-11-01 10:00:00+00', 'closed', '2026-11-02 07:44:41.511548+00', '2026-11-04 18:47:19.138222+00', false, (SELECT id FROM public.seasons LIMIT 1)),
+	('bee91d18-609a-4823-987a-d21198734411', 1, '2026-09-29 17:00:00+00', 'closed', '2026-11-03 16:10:37.851641+00', '2026-11-03 19:30:07.452103+00', false, (SELECT id FROM public.seasons LIMIT 1));
+
+-- season_participants: every contestant plays in the season created by the migration
+INSERT INTO "public"."season_participants" ("season_id", "participant_id")
+SELECT (SELECT id FROM public.seasons LIMIT 1), p.id FROM public.participants p WHERE p.role = 'concursante';
 
 -- categories
 INSERT INTO "public"."categories" ("id", "title", "intro_text", "created_at", "updated_at", "runway_id", "kind") VALUES
