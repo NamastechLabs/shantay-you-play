@@ -92,7 +92,8 @@ const { data, error, refresh } = await useAsyncData(`werk-room-${route.params.we
 
   const runway = await supabase
     .from('runways')
-    .select('id, week_number, runway_date, status')
+    .select('id, week_number, runway_date, status, seasons!inner(status)')
+    .eq('seasons.status', 'active')
     .eq('week_number', weekNumber)
     .maybeSingle()
   if (runway.error) throw runway.error
@@ -190,7 +191,7 @@ const multipleCategories = computed(() => (data.value?.categories.length ?? 0) >
 
       <p v-if="!isContestant" class="hint">
         Esta zona es para las concursantes. Los looks de todas se gestionan desde el
-        <NuxtLink to="/admin" class="link">panel del jurado</NuxtLink>.
+        <NuxtLink to="/admin/runways" class="link">panel de pasarelas</NuxtLink>.
       </p>
       <p v-else-if="!data.categories.length" class="empty">
         Esta semana aún no tiene categorías. ¡Vuelve pronto, reina!

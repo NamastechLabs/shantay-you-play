@@ -24,7 +24,8 @@ const { data, error, refresh } = await useAsyncData(`guest-looks-${route.params.
 
   const runway = await supabase
     .from('runways')
-    .select('id, week_number, runway_date, status')
+    .select('id, week_number, runway_date, status, seasons!inner(status)')
+    .eq('seasons.status', 'active')
     .eq('week_number', weekNumber)
     .maybeSingle()
   if (runway.error) throw runway.error

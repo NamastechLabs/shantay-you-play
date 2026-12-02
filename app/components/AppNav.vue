@@ -43,10 +43,11 @@ const userItems = [
   { to: '/profile', label: 'Mi perfil' },
   { to: '/my-looks', label: 'Mis looks' },
 ]
+// Judges' tools, listed first and separated from the public places
+const adminItems = computed(() => (isJurado.value
+  ? [{ to: '/admin/seasons', label: 'Temporadas' }, { to: '/admin/runways', label: 'Pasarelas' }, { to: '/admin/participants', label: 'Participantes' }]
+  : []))
 const appItems = computed(() => [
-  ...(isJurado.value
-    ? [{ to: '/admin', label: 'Panel del jurado' }, { to: '/admin/participants', label: 'Participantes' }]
-    : []),
   { to: '/runways/past', label: 'Semanas pasadas' },
   { to: '/help', label: 'Ayuda' },
   { to: '/release-notes', label: 'Novedades' },
@@ -132,6 +133,14 @@ async function signOut(): Promise<void> {
             </NuxtLink>
           </li>
           <li class="user-menu__divider" role="separator" />
+          <template v-if="adminItems.length">
+            <li v-for="item in adminItems" :key="item.to">
+              <NuxtLink :to="item.to" class="user-menu__item" @click="closeMenu()">
+                {{ item.label }}
+              </NuxtLink>
+            </li>
+            <li class="user-menu__divider" role="separator" />
+          </template>
           <li v-for="item in appItems" :key="item.to">
             <NuxtLink :to="item.to" class="user-menu__item" @click="closeMenu()">
               {{ item.label }}
@@ -159,6 +168,14 @@ async function signOut(): Promise<void> {
       <AppDrawer :open="appDrawerOpen" title="Menú" side="left" narrow @close="appDrawerOpen = false">
         <nav aria-label="Menú de la aplicación">
           <ul class="drawer-menu">
+            <template v-if="adminItems.length">
+              <li v-for="item in adminItems" :key="item.to">
+                <NuxtLink :to="item.to" class="drawer-menu__item" @click="appDrawerOpen = false">
+                  {{ item.label }}
+                </NuxtLink>
+              </li>
+              <li class="drawer-menu__divider" role="separator" />
+            </template>
             <li v-for="item in appItems" :key="item.to">
               <NuxtLink :to="item.to" class="drawer-menu__item" @click="appDrawerOpen = false">
                 {{ item.label }}

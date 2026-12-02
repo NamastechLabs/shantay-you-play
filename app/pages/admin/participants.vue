@@ -163,7 +163,7 @@ async function removeParticipant(participant: ParticipantRow): Promise<void> {
   <main class="page page--admin">
     <AppNav />
     <AppBreadcrumb
-      :items="[{ label: 'Inicio', to: '/' }, { label: 'Panel del jurado', to: '/admin' }, { label: 'Participantes' }]"
+      :items="[{ label: 'Inicio', to: '/' }, { label: 'Participantes' }]"
     />
 
     <header class="page-header">
@@ -184,24 +184,52 @@ async function removeParticipant(participant: ParticipantRow): Promise<void> {
         {{ toErrorMessage(loadError) }}
       </p>
 
-      <ul v-if="participants?.length" class="row-list">
-        <li v-for="participant in participants" :key="participant.id" class="row">
-          <div class="row__main">
-            <strong class="row__title">{{ participant.drag_name ?? participant.name }}</strong>
-            <span v-if="participant.drag_name" class="hint">{{ participant.name }}</span>
-            <span class="hint">{{ participant.email }}</span>
-          </div>
-          <div class="row__aside">
-            <span class="badge badge--draft">{{ ROLE_LABELS[participant.role] }}</span>
-            <span class="badge" :class="participant.user_id ? 'badge--approved' : 'badge--pending'">
-              {{ participant.user_id ? 'Ya inició sesión' : 'Pendiente' }}
-            </span>
-            <button type="button" class="btn btn--ghost" @click="openEdit(participant)">
-              Editar
-            </button>
-          </div>
-        </li>
-      </ul>
+      <div v-if="participants?.length" class="table-card">
+        <table class="table table--stack">
+          <thead>
+            <tr>
+              <th scope="col">
+                Participante
+              </th>
+              <th scope="col">
+                Correo
+              </th>
+              <th scope="col">
+                Rol
+              </th>
+              <th scope="col">
+                Acceso
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="participant in participants"
+              :key="participant.id"
+              class="table__row--link"
+              @click="openEdit(participant)"
+            >
+              <td>
+                <span class="table__stack">
+                  <button type="button" class="table__link" @click.stop="openEdit(participant)">
+                    {{ participant.drag_name ?? participant.name }}
+                  </button>
+                  <span v-if="participant.drag_name" class="muted">{{ participant.name }}</span>
+                </span>
+              </td>
+              <td>{{ participant.email }}</td>
+              <td>
+                <span class="badge badge--draft">{{ ROLE_LABELS[participant.role] }}</span>
+              </td>
+              <td>
+                <span class="badge" :class="participant.user_id ? 'badge--approved' : 'badge--pending'">
+                  {{ participant.user_id ? 'Ya inició sesión' : 'Pendiente' }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p v-else-if="!loadError" class="empty">
         Aún no hay participantes.
       </p>

@@ -1,7 +1,7 @@
 import type { InjectionKey } from 'vue'
 import type { Tables } from '~/types/database.types'
 
-export type AdminRunway = Pick<Tables<'runways'>, 'id' | 'week_number' | 'runway_date' | 'status'>
+export type AdminRunway = Pick<Tables<'runways'>, 'id' | 'season_id' | 'week_number' | 'runway_date' | 'status'>
 export type AdminCategory = Pick<Tables<'categories'>, 'id' | 'title' | 'intro_text' | 'kind'>
 
 export interface AdminRunwayContext {

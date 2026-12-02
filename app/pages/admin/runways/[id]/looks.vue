@@ -12,7 +12,12 @@ const { runway, categories, refresh: refreshRunway } = useAdminRunway()
 const { data, error: loadError, refresh } = await useAsyncData(`admin-runway-${runway.value.id}-looks`, async () => {
   const categoryIds = categories.value.map(category => category.id)
   const [contestants, looks, judges, invitations, juryLooks, groups, groupPhotos] = await Promise.all([
-    supabase.from('participants').select('id, name, drag_name').eq('role', 'concursante').order('name', { ascending: true }),
+    // Only the queens of the runway's season
+    supabase
+      .from('season_participants')
+      .select('participant:participants!inner(id, name, drag_name)')
+      .eq('season_id', runway.value.season_id)
+      .eq('participants.role', 'concursante'),
     supabase
       .from('looks')
       .select('id, category_id, participant_id, image_url, image2_url, image3_url, image4_url, intro')
@@ -38,7 +43,9 @@ const { data, error: loadError, refresh } = await useAsyncData(`admin-runway-${r
   if (groupPhotos.error) throw groupPhotos.error
 
   return {
-    contestants: contestants.data as Person[],
+    contestants: (contestants.data as unknown as { participant: Person }[])
+      .map(member => member.participant)
+      .sort((a, b) => a.name.localeCompare(b.name)),
     looks: looks.data as QueenLook[],
     // The jury tab lists the jury and the special guests invited to this week
     judges: [
@@ -280,7 +287,7 @@ async function savePasted(): Promise<void> {
         />
       </ul>
       <p v-else class="empty">
-        Aún no hay concursantes. Regístralos en <NuxtLink to="/admin/participants" class="link">Participantes</NuxtLink>.
+        Aún no hay concursantes en la temporada. Añádelas en <NuxtLink to="/admin/seasons" class="link">Temporadas</NuxtLink>.
       </p>
     </div>
 

@@ -12,7 +12,8 @@ const { loadWinners } = useRunwayResults()
 const { data, error } = await useAsyncData('past-runways', async () => {
   const { data: runways, error } = await supabase
     .from('runways')
-    .select('id, week_number, runway_date, categories(id, title)')
+    .select('id, week_number, runway_date, categories(id, title), seasons!inner(status)')
+    .eq('seasons.status', 'active')
     .eq('status', 'closed')
     .order('week_number', { ascending: false })
     .order('created_at', { referencedTable: 'categories', ascending: true })

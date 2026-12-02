@@ -57,7 +57,7 @@ export default defineEventHandler(async (event) => {
   const week = Number(getQuery(event).week)
   const byWeek = Number.isInteger(week) && week > 0
 
-  const runwayQuery = db.from('runways').select('id, week_number, runway_date, status')
+  const runwayQuery = db.from('runways').select('id, week_number, runway_date, status, seasons!inner(status)').eq('seasons.status', 'active')
   const { data: runways, error: runwayError } = await (byWeek
     ? runwayQuery.eq('week_number', week)
     // TEMPORARY: the stage check is off, so this returns the latest week whatever its status.

@@ -4,7 +4,7 @@ The weekly intro video is played full screen when a runway goes from `werk_room`
 
 ## Uploading (judges)
 
-`/admin` has two tabs, **Semanas** and **Vídeo de intro**; the second one holds the **Vídeo de introducción** section ([`AdminIntroVideo`](../app/components/AdminIntroVideo.vue)) as a card: the preview of the current video on one side and, on the other, its status (Configurado / Sin vídeo), the format limits and the upload button.
+`/admin/runways` has two tabs, **Semanas** and **Vídeo de intro**; the second one holds the **Vídeo de introducción** section ([`AdminIntroVideo`](../app/components/AdminIntroVideo.vue)) as a card: the preview of the current video on one side and, on the other, its status (Configurado / Sin vídeo), the format limits and the upload button.
 
 - The file is always stored as `intro.mp4` in the public `runway-intro` bucket with `upsert: true`, so each upload **overwrites** the previous video. Only one video is kept, to stay within the free Supabase storage plan.
 - Checked in the browser before uploading: MIME type `video/mp4`, size at most 50 MB (the bucket's `file_size_limit`) and vertical 9:16 (width/height within ±0.03 of 0.5625, read from the video metadata).
