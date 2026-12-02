@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-02
+
 ### Added
 
 - Seasons: a new `seasons` entity (name, optional total of runways, status draft/active/closed) groups runways, and each season has its own participants (`season_participants`). Judges manage them at `/admin/seasons` and `/admin/seasons/[id]`, and pick the season when creating a runway. Only one season can be active; a season cannot exceed its total of runways; only members of the season can upload looks and vote (judges and special guests are exempt). Existing runways and contestants move to an initial active "Temporada 1". Adds a migration (DRG-31)
