@@ -33,7 +33,7 @@ RLS: everyone signed in can read; only judges write.
 
 **From the runway stage on** (runway, voting, reveal, closed) the homepage only lists the categories the finalists walk (`competingCategories`), for everybody; the per-person filter above only applies in the Werk Room. The homepage jury section still reads the jury's looks from every category of the runway, because the jury walks the "rest of the queens" category.
 
-On the public runway page (`/runways/[id]`) the categories of the rest of the queens are not galleries of the competition: after the jury they appear in a block with the jury's layout (`JuryLooks`) under the heading **"Las que brillaron en el camino"** , followed by the finalists' categories.
+On the public runway page (`/runways/[id]`) the categories of the rest of the queens are not galleries of the competition: after the jury they appear in a block with the jury's layout (`JuryLooks`) under the heading **"Las que brillaron en el camino"** , followed by the finalists' categories. In a final the **jury's looks** also go in that block, under "El jurado" and before the other queens, never inside a finalists' category (each card names its category when the runway has several). In a final, the looks that non-finalists upload to a category open to everyone ("Todas las reinas") also go in that block, not in the category gallery, so the gallery only has the finalists. This lets a final share some categories between finalists and the rest and use "Solo las finalistas" / "Resto de reinas" only when they must differ.
 
 The homepage shows the jury's looks in the runway, voting and reveal stages (what the database returns is unchanged: DRG-1 hides looks from non-judges until voting).
 
@@ -56,6 +56,8 @@ The homepage shows the jury's looks in the runway, voting and reveal stages (wha
 ### Grand final reveal
 
 In the final (`special = 'final'`) the full-screen reveal says "Las finalistas de la temporada N" (kicker of each finalist) and "La reina de la temporada N es…" (suspense line). `N` is the season name without a leading "Temporada " (so "Temporada 1" gives "1"; a season named "Invierno" gives "Invierno"). On the winner step, two velvet curtains, tinted with the theme's primary colour, stay closed for a beat with a pulsing light between them, then open from the centre to both sides over a pink glitter background (`public/images/finale-glitter-bg.jpg`); the title, the winner, the sound and the confetti wait for the curtains (`FINALE_SHIFT_S`). With reduced motion there are no curtains: the glitter background and the result show at once.
+
+- The "Las finalistas de la temporada N" heading of the final is a sequin banner (`.finalists-title`: glitter background under a dark-pink veil, ♛ at the start and left-aligned text, which wraps in two lines on phones; light sweep unless reduced motion).
 
 ## Known limits
 

@@ -1,3 +1,5 @@
+@use '../tokens/sequin' as *;
+
 .badge {
   display: inline-block;
   padding: var(--space-1) var(--space-3);
@@ -39,7 +41,7 @@
   // Pink sequin photo as background; white text with a shadow stays readable on it in every theme
   &--special {
     color: #fff;
-    text-shadow: 0 1px 3px rgb(120 0 60 / 70%);
+    text-shadow: $sequin-text-shadow;
     background: #e91e8c url('/images/special-tag-bg.jpg') center / cover;
     border-color: rgb(255 255 255 / 70%);
     position: relative;

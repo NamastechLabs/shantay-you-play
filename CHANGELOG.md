@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The "Las finalistas de la temporada N" heading of the grand final's public runway page is a sequin banner with a crown at the start, left-aligned and with a dark veil for contrast (DRG-33)
+
+### Fixed
+
+- In a grand final, the jury's looks are shown apart, with the rest of the queens ("El jurado" and "Las que brillaron en el camino", each card naming its category), instead of inside the finalists' categories on the public runway page (DRG-33)
+- In a grand final, the looks of non-finalist queens in a category open to everyone no longer appear in the finalists' gallery of the public runway page; they go under "Las que brillaron en el camino" (DRG-33)
+
 ### Added
 
 - Season rules for the semi-final and the final: a judge configures them in the new "Reglas" tab of `/admin/seasons/[id]` (week, queens eliminated, number of finalists and whether they are proposed from the last runway or the season points). In the semi-final everyone plays and the judge confirms the eliminated queens; in the final the judge confirms the finalists, who walk a "finalists only" category while the rest walk an "everyone else" category and vote. Only finalists can be voted in a final and they do not vote in it. Adds a migration (DRG-33)

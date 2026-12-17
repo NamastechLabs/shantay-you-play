@@ -24,6 +24,8 @@ interface RunwayData {
   juryLooks: (LookImages & { id: string, category_id: string, intro: string, participant: Pick<Tables<'participants'>, 'name' | 'drag_name'> })[]
   /** Final place per queen (participant id); only filled once the runway is closed */
   placeByParticipant: Record<string, number>
+  /** Finalists of the runway (a final); empty when everyone competes */
+  finalistIds: string[]
   /** The signed-in person already cast a ballot (only looked up while voting is open) */
   hasVoted: boolean
 }
@@ -49,10 +51,10 @@ const { data, error: loadError, refresh } = await useAsyncData(
     const loaded = { ...runway.data, categories: competingCategories(runway.data.categories), fallenCategories: runway.data.categories.filter(category => category.audience === 'non_finalists') }
     // Before voting opens nobody gets the looks, not even the jury (the page answers 403 below)
     if (!isRunwayPublic(runway.data.status)) {
-      return { runway: loaded, looks: [], juryLooks: [], placeByParticipant: {}, hasVoted: false }
+      return { runway: loaded, looks: [], juryLooks: [], finalistIds: [], placeByParticipant: {}, hasVoted: false }
     }
 
-    const [looks, juryLooks, ballot] = await Promise.all([
+    const [looks, juryLooks, finalists, ballot] = await Promise.all([
       supabase
         .from('looks')
         .select('id, category_id, image_url, image2_url, image3_url, image4_url, intro, participant:participants!looks_participant_id_fkey(id, name, drag_name), category:categories!looks_category_id_fkey!inner(runway_id)')
@@ -63,6 +65,7 @@ const { data, error: loadError, refresh } = await useAsyncData(
         .select('id, category_id, image_url, image2_url, image3_url, image4_url, intro, participant:participants!jury_looks_participant_id_fkey(name, drag_name), category:categories!jury_looks_category_id_fkey!inner(runway_id)')
         .eq('category.runway_id', runwayId)
         .order('created_at', { ascending: true }),
+      supabase.from('runway_finalists').select('participant_id').eq('runway_id', runwayId),
       // RLS only returns the person's own ballot while voting is open
       runway.data.status === 'voting' && participant.value
         ? supabase.from('votes').select('id').eq('runway_id', runwayId).eq('voter_id', participant.value.id).maybeSingle()
@@ -71,6 +74,7 @@ const { data, error: loadError, refresh } = await useAsyncData(
 
     if (looks.error) throw looks.error
     if (juryLooks.error) throw juryLooks.error
+    if (finalists.error) throw finalists.error
     if (ballot?.error) throw ballot.error
 
     let placeByParticipant: Record<string, number> = {}
@@ -80,7 +84,7 @@ const { data, error: loadError, refresh } = await useAsyncData(
       placeByParticipant = Object.fromEntries(ranking.data.map(row => [row.participant_id, row.place]))
     }
 
-    return { runway: loaded, looks: looks.data, juryLooks: juryLooks.data, placeByParticipant, hasVoted: !!ballot?.data }
+    return { runway: loaded, looks: looks.data, juryLooks: juryLooks.data, finalistIds: finalists.data.map(row => row.participant_id), placeByParticipant, hasVoted: !!ballot?.data }
   },
 )
 
@@ -116,11 +120,18 @@ const hasVoted = computed(() => data.value?.hasVoted ?? false)
 const voteLabel = computed(() => (hasVoted.value ? 'Cambiar mi Top 3' : 'Votar a las mejores reinas'))
 
 // One gallery per category. Closed runways list the final ranking first; queens nobody voted for keep their runway order
+const finalistIds = computed(() => data.value?.finalistIds ?? [])
+/** A final: some queens are the finalists and everybody else (and the jury) walks apart */
+const isFinal = computed(() => finalistIds.value.length > 0)
+const isCompeting = (look: RunwayLook): boolean => !finalistIds.value.length || finalistIds.value.includes(look.participant.id)
+
 const sections = computed(() => {
   const place = (look: RunwayLook): number => placeByParticipant.value[look.participant.id] ?? Infinity
   return (runway.value?.categories ?? []).map((category) => {
-    const looks = (data.value?.looks ?? []).filter(look => look.category_id === category.id)
-    const jury: JuryMember[] = (data.value?.juryLooks ?? [])
+    // Final: in a category open to everyone only the finalists compete; the rest go with "Las que brillaron en el camino"
+    const looks = (data.value?.looks ?? []).filter(look => look.category_id === category.id && isCompeting(look))
+    // Final: the jury goes apart, with the rest of the queens, instead of inside the finalists' categories
+    const jury: JuryMember[] = isFinal.value ? [] : (data.value?.juryLooks ?? [])
       .filter(look => look.category_id === category.id)
       .map(look => ({
         id: look.id,
@@ -133,12 +144,15 @@ const sections = computed(() => {
 })
 // Final: the looks of the rest of the queens (and the jury's, who walk with them) come apart from the competition
 const fallenIds = computed(() => new Set(runway.value?.fallenCategories.map(category => category.id)))
+// The category is only named when the runway has several, so each look says where it walked
+const allCategoryTitles = computed(() => new Map([...(runway.value?.categories ?? []), ...(runway.value?.fallenCategories ?? [])].map(category => [category.id, category.title])))
+const categoryTitleOf = (categoryId: string): string | null => (allCategoryTitles.value.size > 1 ? allCategoryTitles.value.get(categoryId) ?? null : null)
 const fallenJury = computed<JuryMember[]>(() => (data.value?.juryLooks ?? [])
-  .filter(look => fallenIds.value.has(look.category_id))
-  .map(look => ({ id: look.id, name: look.participant.drag_name ?? look.participant.name, intro: look.intro, photos: lookPhotos(look) })))
+  .filter(look => isFinal.value || fallenIds.value.has(look.category_id))
+  .map(look => ({ id: look.id, name: look.participant.drag_name ?? look.participant.name, intro: look.intro, photos: lookPhotos(look), categoryTitle: categoryTitleOf(look.category_id) })))
 const fallenQueens = computed<JuryMember[]>(() => (data.value?.looks ?? [])
-  .filter(look => fallenIds.value.has(look.category_id))
-  .map(look => ({ id: look.id, name: displayName(look), intro: look.intro ?? '', photos: lookPhotos(look) })))
+  .filter(look => fallenIds.value.has(look.category_id) || !isCompeting(look))
+  .map(look => ({ id: look.id, name: displayName(look), intro: look.intro ?? '', photos: lookPhotos(look), categoryTitle: categoryTitleOf(look.category_id) })))
 
 const allLooks = computed(() => sections.value.flatMap(section => section.looks))
 const hasAnyLooks = computed(() => allLooks.value.length > 0 || sections.value.some(section => section.jury.length > 0) || fallenJury.value.length > 0 || fallenQueens.value.length > 0)
@@ -231,8 +245,10 @@ function showAdjacentLook(step: 1 | -1): void {
         <JuryLooks :members="fallenQueens" title="Las que brillaron en el camino" :level="2" />
       </section>
 
+      <!-- Grand final: a sequin banner that marks where the competition starts -->
       <h2 v-if="finalistsHeading && sections.length" class="finalists-title">
-        {{ finalistsHeading }}
+        <span class="finalists-title__crown" aria-hidden="true">♛</span>
+        <span class="finalists-title__text">{{ finalistsHeading }}</span>
       </h2>
 
       <section v-for="section in sections" :id="`category-${section.category.id}`" :key="section.category.id" class="section">
@@ -315,6 +331,8 @@ function showAdjacentLook(step: 1 | -1): void {
 </template>
 
 <style scoped lang="scss">
+@use '../../../assets/scss/tokens/sequin' as *;
+
 // Nothing inside (like the sideways-scrolling tabs) may stretch the page wider than the screen
 .page {
   grid-template-columns: minmax(0, 1fr);
@@ -410,6 +428,64 @@ function showAdjacentLook(step: 1 | -1): void {
 
 .queens-title {
   font-size: 1.25rem;
+}
+
+// Sequin banner (same pink glitter as the "Gran final" badge); white text with a shadow stays readable on it in every theme
+.finalists-title {
+  position: relative;
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-4);
+  margin-block: var(--space-4);
+  overflow: hidden;
+  font-size: clamp(1.25rem, 5.5vw, 2.4rem);
+  line-height: 1.15;
+  color: #fff;
+  text-align: left;
+  // A dark-pink veil over the glitter and a layered shadow keep the white text readable on the bright sequins
+  font-weight: 800;
+  text-shadow: $sequin-text-shadow;
+  background:
+    radial-gradient(ellipse at center, rgb(110 0 60 / 55%) 0%, rgb(110 0 60 / 25%) 70%),
+    #e91e8c url('/images/finale-glitter-bg.jpg') center / cover;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 1px rgb(233 30 140 / 40%), 0 0 1.5rem rgb(255 64 170 / 55%);
+
+  // Light sweep (skipped when the user prefers reduced motion)
+  @media (prefers-reduced-motion: no-preference) {
+    &::after {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      content: '';
+      background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 45%) 50%, transparent 65%);
+      background-repeat: no-repeat;
+      background-size: 60% 100%;
+      background-position: -150% 0;
+      animation: finalists-shimmer 4s ease-in-out infinite;
+    }
+  }
+}
+
+.finalists-title__crown {
+  flex: none;
+  font-size: 1.4em;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--color-highlight);
+  text-shadow: $sequin-text-shadow;
+}
+
+.finalists-title__text {
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+}
+
+@keyframes finalists-shimmer {
+  0%, 55% { background-position: -150% 0; }
+  100% { background-position: 250% 0; }
 }
 
 .intro {
