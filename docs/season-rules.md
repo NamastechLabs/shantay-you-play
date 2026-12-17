@@ -59,6 +59,15 @@ In the final (`special = 'final'`) the full-screen reveal says "Las finalistas d
 
 - The "Las finalistas de la temporada N" heading of the final is a sequin banner (`.finalists-title`: glitter background under a dark-pink veil, ♛ at the start and left-aligned text, which wraps in two lines on phones; light sweep unless reduced motion).
 
+### Season review (DRG-36)
+
+When the **final** goes from `werk_room` to `runway` while the homepage is open, the intro video plays and, when it closes (ended or skipped), [`SeasonSummary`](../app/components/SeasonSummary.vue) takes over: a full-screen, video-style review in the format of the [voting summary](runway-voting-summary.md) (title, scenes, closing card with **A la pasarela** / **Repetir el resumen**). Anyone arriving later gets a **Ver el resumen de la temporada** button next to the intro one while the final is on the runway. The intro watched again from its button does not lead to the review.
+
+- **Who:** every queen with a scored look, finalists or not (it is the season's "reencuentro").
+- **Best / worst:** votes rank queens per runway, not looks, so a look is "voted" through its runway. `useRunwayResults.loadSeasonReview` calls `runway_ranking` for every `closed` runway of the active season; for each queen the best moment is her first look of the runway where she got the most `total_points` and the worst the one with the fewest. A draw goes to the latest week. A queen with a single scored runway (or the same points everywhere) only has a best moment.
+- **Animation (film frames):** unlike the voting summary, each scene is a full-screen layer. The incoming one bursts up from the bottom with an exponential ease-out (`cubic-bezier(0.16, 1, 0.3, 1)`, 1.1 s) while the one underneath scales to 0.92, dims (`brightness(0.5)`) and shifts up; the new frame also stretches (`scaleY`) and blurs at the start and sharpens as it slows down. Only `transform`, `opacity` and `filter` animate, and only the previous and next layers are in the page. Besides the timeline, click, wheel, swipe and arrow/page keys move one frame at a time (a 700 ms lock stops fast gestures from skipping frames). Under reduced motion the scenes are a static list.
+- Scenes per queen: "Su mejor momento · Semana N" and "Su momento más difícil · Semana N". Nothing is shown when the season has no closed runway. No database changes.
+
 ## Known limits
 
 - The runway "looks missing" count in the admin counts every contestant for every category, ignoring the audience.

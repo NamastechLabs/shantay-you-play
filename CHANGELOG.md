@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-17
+
+### Added
+
+- Season review for the grand final: after the intro video, when the final reaches the runway stage, the homepage plays a full-screen summary with the best and worst moment of every queen of the season (the runway where she got the most and the fewest points; a draw goes to the latest week). A **Ver el resumen de la temporada** button replays it. No database changes (DRG-36)
+
 ## [0.21.0] - 2026-12-17
 
 ### Changed

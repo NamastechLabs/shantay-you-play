@@ -18,6 +18,24 @@ export interface RevealBand {
   place: 1 | 2
 }
 
+/** One look of a queen in the season review */
+export interface SeasonReviewLook {
+  /** Photo of her first look of that runway */
+  url: string
+  weekNumber: number
+  points: number
+}
+
+/** A queen's best and worst moment of the season (DRG-36) */
+export interface SeasonReviewQueen {
+  id: string
+  name: string
+  /** Her look of the runway where she got the most points */
+  best: SeasonReviewLook
+  /** Her look of the runway where she got the fewest points; null when it would repeat the best one */
+  worst: SeasonReviewLook | null
+}
+
 /**
  * Results are per queen, not per look: a queen walks one look per category, so
  * her photo here is the first look she uploaded in the runway.
@@ -91,5 +109,57 @@ export function useRunwayResults() {
     })
   }
 
-  return { loadTopThree, loadWinners, loadBandResult }
+  /**
+   * Best and worst moment of every queen across the closed runways of the active season: the runway where she got
+   * the most / fewest points (votes rank queens per runway, so a look is voted through its runway). A draw goes to
+   * the latest week. Queens are sorted by name; a queen with a single scored runway only has a best moment.
+   */
+  async function loadSeasonReview(): Promise<SeasonReviewQueen[]> {
+    const { data: runways, error: runwaysError } = await supabase
+      .from('runways')
+      .select('id, week_number, seasons!inner(status)')
+      .eq('seasons.status', 'active')
+      .eq('status', 'closed')
+      .order('week_number', { ascending: true })
+    if (runwaysError) throw runwaysError
+    if (!runways.length) return []
+
+    const [rankings, looks] = await Promise.all([
+      Promise.all(runways.map(async (runway) => {
+        const { data: rows, error: rankingError } = await supabase.rpc('runway_ranking', { p_runway_id: runway.id })
+        if (rankingError) throw rankingError
+        return rows
+      })),
+      supabase
+        .from('looks')
+        .select('participant_id, image_url, participant:participants!looks_participant_id_fkey(name, drag_name), category:categories!looks_category_id_fkey!inner(runway_id)')
+        .in('category.runway_id', runways.map(runway => runway.id))
+        .order('created_at', { ascending: true }),
+    ])
+    if (looks.error) throw looks.error
+
+    const queens = new Map<string, { name: string, moments: SeasonReviewLook[] }>()
+    // Weeks in ascending order, so later ones come last
+    runways.forEach((runway, position) => {
+      for (const row of rankings[position]!) {
+        // Her first look of the runway; without one there is nothing to show
+        const look = looks.data.find(candidate => candidate.participant_id === row.participant_id && candidate.category.runway_id === runway.id)
+        if (!look) continue
+        const queen = queens.get(row.participant_id) ?? { name: look.participant.drag_name ?? look.participant.name, moments: [] }
+        queen.moments.push({ url: look.image_url, weekNumber: runway.week_number, points: row.total_points })
+        queens.set(row.participant_id, queen)
+      }
+    })
+
+    return [...queens.entries()]
+      .map(([id, { name, moments }]) => {
+        // `>=` / `<=`: on a draw the later week replaces the earlier one
+        const best = moments.reduce((top, moment) => (moment.points >= top.points ? moment : top))
+        const worst = moments.reduce((low, moment) => (moment.points <= low.points ? moment : low))
+        return { id, name, best, worst: worst.weekNumber === best.weekNumber ? null : worst }
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+  }
+
+  return { loadTopThree, loadWinners, loadBandResult, loadSeasonReview }
 }
