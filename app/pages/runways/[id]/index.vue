@@ -3,8 +3,8 @@ import type { Tables } from '~/types/database.types'
 import type { BreadcrumbItem } from '~/components/AppBreadcrumb.vue'
 import type { JuryMember } from '~/components/JuryLooks.vue'
 
-type Category = Pick<Tables<'categories'>, 'id' | 'title' | 'intro_text' | 'kind'>
-type Runway = Pick<Tables<'runways'>, 'id' | 'week_number' | 'runway_date' | 'status' | 'top_three_revealed'> & { categories: Category[] }
+type Category = Pick<Tables<'categories'>, 'id' | 'title' | 'intro_text' | 'kind' | 'audience'>
+type Runway = Pick<Tables<'runways'>, 'id' | 'week_number' | 'runway_date' | 'status' | 'top_three_revealed'> & { categories: Category[], /** Categories of the rest of the queens in a final: shown apart, they do not compete */ fallenCategories: Category[], seasons: { name: string, season_rules: { kind: SeasonRuleKind, week_number: number }[] } | null }
 
 interface RunwayLook {
   id: string
@@ -39,16 +39,17 @@ const { data, error: loadError, refresh } = await useAsyncData(
   async (): Promise<RunwayData | null> => {
     const runway = await supabase
       .from('runways')
-      .select('id, week_number, runway_date, status, top_three_revealed, categories(id, title, intro_text, kind)')
+      .select('id, week_number, runway_date, status, top_three_revealed, categories(id, title, intro_text, kind, audience), seasons(name, season_rules(kind, week_number))')
       .eq('id', runwayId)
       .order('created_at', { referencedTable: 'categories', ascending: true })
       .maybeSingle()
 
     if (runway.error) throw runway.error
     if (!runway.data) return null
+    const loaded = { ...runway.data, categories: competingCategories(runway.data.categories), fallenCategories: runway.data.categories.filter(category => category.audience === 'non_finalists') }
     // Before voting opens nobody gets the looks, not even the jury (the page answers 403 below)
     if (!isRunwayPublic(runway.data.status)) {
-      return { runway: runway.data, looks: [], juryLooks: [], placeByParticipant: {}, hasVoted: false }
+      return { runway: loaded, looks: [], juryLooks: [], placeByParticipant: {}, hasVoted: false }
     }
 
     const [looks, juryLooks, ballot] = await Promise.all([
@@ -79,7 +80,7 @@ const { data, error: loadError, refresh } = await useAsyncData(
       placeByParticipant = Object.fromEntries(ranking.data.map(row => [row.participant_id, row.place]))
     }
 
-    return { runway: runway.data, looks: looks.data, juryLooks: juryLooks.data, placeByParticipant, hasVoted: !!ballot?.data }
+    return { runway: loaded, looks: looks.data, juryLooks: juryLooks.data, placeByParticipant, hasVoted: !!ballot?.data }
   },
 )
 
@@ -130,8 +131,23 @@ const sections = computed(() => {
     return { category, jury, looks: isClosed.value ? [...looks].sort((a, b) => place(a) - place(b)) : looks }
   })
 })
+// Final: the looks of the rest of the queens (and the jury's, who walk with them) come apart from the competition
+const fallenIds = computed(() => new Set(runway.value?.fallenCategories.map(category => category.id)))
+const fallenJury = computed<JuryMember[]>(() => (data.value?.juryLooks ?? [])
+  .filter(look => fallenIds.value.has(look.category_id))
+  .map(look => ({ id: look.id, name: look.participant.drag_name ?? look.participant.name, intro: look.intro, photos: lookPhotos(look) })))
+const fallenQueens = computed<JuryMember[]>(() => (data.value?.looks ?? [])
+  .filter(look => fallenIds.value.has(look.category_id))
+  .map(look => ({ id: look.id, name: displayName(look), intro: look.intro ?? '', photos: lookPhotos(look) })))
+
 const allLooks = computed(() => sections.value.flatMap(section => section.looks))
-const hasAnyLooks = computed(() => allLooks.value.length > 0 || sections.value.some(section => section.jury.length > 0))
+const hasAnyLooks = computed(() => allLooks.value.length > 0 || sections.value.some(section => section.jury.length > 0) || fallenJury.value.length > 0 || fallenQueens.value.length > 0)
+// Grand final: a heading introduces the finalists' categories that follow the jury and the rest of the queens
+const finalistsHeading = computed(() => {
+  const season = runway.value?.seasons
+  if (!season || specialRunwayKind(season, runway.value!.week_number) !== 'final') return null
+  return `Las finalistas de la temporada ${season.name.replace(/^temporada\s+/i, '')}`
+})
 const hasGroupCategory = computed(() => runway.value?.categories.some(category => category.kind === 'group') ?? false)
 const hasSeveralCategories = computed(() => (runway.value?.categories.length ?? 0) > 1)
 
@@ -174,6 +190,7 @@ function showAdjacentLook(step: 1 | -1): void {
         </p>
         <div class="runway-badges">
           <StatusBadge :status="runway.status" />
+          <span v-if="specialRunwayKind(runway.seasons, runway.week_number)" class="badge badge--special">{{ SEASON_RULE_KIND_LABELS[specialRunwayKind(runway.seasons, runway.week_number)!] }}</span>
           <!-- While voting: has this person voted yet? -->
           <span v-if="isVoting" class="badge" :class="hasVoted ? 'badge--approved' : 'badge--pending'">{{ hasVoted ? '✓ Votado' : 'Pendiente' }}</span>
         </div>
@@ -208,6 +225,16 @@ function showAdjacentLook(step: 1 | -1): void {
     </template>
 
     <template v-if="hasAnyLooks">
+      <!-- Final: the jury and the queens who did not make it, with the jury's layout, before the finalists -->
+      <section v-if="fallenJury.length || fallenQueens.length" class="section">
+        <JuryLooks :members="fallenJury" title="El jurado" :level="2" />
+        <JuryLooks :members="fallenQueens" title="Las que brillaron en el camino" :level="2" />
+      </section>
+
+      <h2 v-if="finalistsHeading && sections.length" class="finalists-title">
+        {{ finalistsHeading }}
+      </h2>
+
       <section v-for="section in sections" :id="`category-${section.category.id}`" :key="section.category.id" class="section">
         <template v-if="hasSeveralCategories">
           <h2>{{ section.category.title }}</h2>

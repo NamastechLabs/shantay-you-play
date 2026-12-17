@@ -3,6 +3,7 @@ import type { Tables } from '~/types/database.types'
 import type { LookImages } from '~/utils/lookSlots'
 
 type Runway = Pick<Tables<'runways'>, 'id' | 'week_number' | 'runway_date' | 'status'> & {
+  seasons: { season_rules: { kind: SeasonRuleKind, week_number: number }[] } | null
   categories: Pick<Tables<'categories'>, 'id' | 'title' | 'kind'>[]
 }
 type Ballot = Pick<Tables<'votes'>, 'id' | 'top_1_participant_id' | 'top_2_participant_id' | 'top_3_participant_id'>
@@ -22,6 +23,8 @@ interface Queen {
 }
 
 interface VoteData {
+  /** Finalists of the runway (a final); empty when everyone competes */
+  finalistIds: string[]
   runway: Runway
   looks: VoteLook[]
   ballot: Ballot | null
@@ -48,10 +51,10 @@ const { data, error: loadError } = await useAsyncData(
     const participantId = participant.value?.id
     if (!participantId) throw new Error('No has iniciado sesión')
 
-    const [runway, looks, ballot] = await Promise.all([
+    const [runway, looks, ballot, finalists] = await Promise.all([
       supabase
         .from('runways')
-        .select('id, week_number, runway_date, status, categories(id, title, kind)')
+        .select('id, week_number, runway_date, status, categories(id, title, kind), seasons(season_rules(kind, week_number))')
         .eq('id', runwayId)
         .order('created_at', { referencedTable: 'categories', ascending: true })
         .maybeSingle(),
@@ -66,14 +69,16 @@ const { data, error: loadError } = await useAsyncData(
         .eq('runway_id', runwayId)
         .eq('voter_id', participantId)
         .maybeSingle(),
+      supabase.from('runway_finalists').select('participant_id').eq('runway_id', runwayId),
     ])
 
     if (runway.error) throw runway.error
     if (looks.error) throw looks.error
     if (ballot.error) throw ballot.error
+    if (finalists.error) throw finalists.error
     if (!runway.data) return null
 
-    return { runway: runway.data, looks: looks.data, ballot: ballot.data }
+    return { runway: runway.data, looks: looks.data, ballot: ballot.data, finalistIds: finalists.data.map(row => row.participant_id) }
   },
 )
 
@@ -85,9 +90,16 @@ const runway = computed(() => data.value?.runway ?? null)
 const isVotingOpen = computed(() => runway.value?.status === 'voting')
 
 // Queens in the order of their first look
+const finalistIds = computed(() => data.value?.finalistIds ?? [])
+const isFinal = computed(() => finalistIds.value.length > 0)
+/** Finalists compete in their own final, they do not rank themselves or each other's rivals */
+const isFinalist = computed(() => finalistIds.value.includes(participant.value?.id ?? ''))
+
 const queens = computed<Queen[]>(() => {
   const byId = new Map<string, Queen>()
   for (const look of data.value?.looks ?? []) {
+    // In a final only the finalists compete: the rest of the looks are not up for vote
+    if (isFinal.value && !finalistIds.value.includes(look.participant.id)) continue
     const queen = byId.get(look.participant.id)
       ?? { id: look.participant.id, name: look.participant.drag_name ?? look.participant.name, looks: [] }
     queen.looks.push(look)
@@ -261,7 +273,7 @@ async function saveBallot(): Promise<void> {
     <header class="page-header">
       <div class="page-header__titles">
         <p class="kicker">
-          Semana {{ runway.week_number }} · {{ runwayTitle(runway.categories) }}
+          Semana {{ runway.week_number }}<template v-if="specialRunwayKind(runway.seasons, runway.week_number)"> · {{ SEASON_RULE_KIND_LABELS[specialRunwayKind(runway.seasons, runway.week_number)!] }}</template> · {{ runwayTitle(runway.categories) }}
         </p>
         <h1>{{ groupCategory ? 'Tu votación' : 'Tu Top 3' }}</h1>
       </div>
@@ -312,7 +324,11 @@ async function saveBallot(): Promise<void> {
           Todavía no has votado: {{ pendingSteps.join(' y ') }}.
         </p>
 
-        <p v-if="votableCount < BALLOT_SIZE" class="empty">
+        <p v-if="isFinalist" class="empty">
+          ¡Eres finalista! En tu final compites por el título, así que no votas esta noche.
+        </p>
+
+        <p v-else-if="votableCount < BALLOT_SIZE" class="empty">
           Hacen falta al menos {{ BALLOT_SIZE }} reinas con looks para votar.
         </p>
 
@@ -365,7 +381,7 @@ async function saveBallot(): Promise<void> {
           </li>
         </ul>
 
-        <div v-if="votableCount >= BALLOT_SIZE" ref="ballotBar" class="ballot-bar">
+        <div v-if="!isFinalist && votableCount >= BALLOT_SIZE" ref="ballotBar" class="ballot-bar">
           <ol class="ballot-bar__picks" aria-label="Tu Top 3">
             <li
               v-for="(label, index) in RANK_LABELS"

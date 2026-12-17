@@ -213,6 +213,8 @@ async function changeStatus(status: RunwayStatus): Promise<void> {
     </ul>
   </section>
 
+  <AdminRunwaySpecial :runway="runway" />
+
   <section class="section" aria-labelledby="export-title">
     <h2 id="export-title">
       Comentarios con IA

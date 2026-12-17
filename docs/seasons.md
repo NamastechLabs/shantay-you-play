@@ -2,7 +2,7 @@
 
 A **season** sits on top of runways and participants. Every runway belongs to one season, and each season has its own participants. `/admin/participants` stays the general directory of everyone; who actually plays is decided per season.
 
-Semi-final / final rules built on top of seasons are a separate ticket (DRG-33).
+Semi-final / final rules built on top of seasons are documented in [season-rules.md](season-rules.md) (DRG-33).
 
 ## Data model (migration `20261202000000_seasons.sql`)
 

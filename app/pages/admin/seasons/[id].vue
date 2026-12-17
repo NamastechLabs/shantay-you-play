@@ -36,6 +36,7 @@ provideAdminSeason({
 const sections = computed(() => [
   { to: `/admin/seasons/${seasonId}`, label: 'General', exact: true },
   { to: `/admin/seasons/${seasonId}/participants`, label: 'Participantes', exact: false },
+  { to: `/admin/seasons/${seasonId}/rules`, label: 'Reglas', exact: false },
 ])
 const isActive = (section: { to: string, exact: boolean }): boolean =>
   section.exact ? route.path === section.to : route.path.startsWith(section.to)

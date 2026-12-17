@@ -18,6 +18,7 @@ export interface RevealItem {
 type Step
   = | { key: string, kind: 'dark', ms: number }
     | { key: string, kind: 'item', ms: number, item: RevealItem }
+    | { key: string, kind: 'intro', ms: number }
     | { key: string, kind: 'suspense', ms: number }
     | { key: string, kind: 'fade', ms: number }
     | { key: string, kind: 'winner', ms: number }
@@ -25,6 +26,10 @@ type Step
 const props = defineProps<{
   kind: 'bands' | 'queens'
   items: RevealItem[]
+  /** Semi-final / final of the season: shows its badge on stage; the semi-final also opens with its own line */
+  special?: SeasonRuleKind | null
+  /** Season name without the leading "Temporada" (e.g. "1"), for the final's lines */
+  seasonLabel?: string
 }>()
 const emit = defineEmits<{ close: [] }>()
 
@@ -41,6 +46,11 @@ const WINNER_MS = 7000
 const RUNNERS_UP_DELAY_S = 3.2
 const SOUND_AT_MS = 500
 const CONFETTI_AT_MS = 900
+/** Grand final: the curtains stay closed for a beat, then open to both sides over a glitter background */
+const CURTAIN_HOLD_S = 1.4
+const CURTAIN_OPEN_S = 2.4
+/** Everything that appears on the winner step waits for the curtains */
+const FINALE_SHIFT_S = CURTAIN_HOLD_S + CURTAIN_OPEN_S * 0.7
 const LEAVE_MS = 700
 
 const reduced = import.meta.client && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -54,20 +64,34 @@ const runnersUp = computed(() => (props.kind === 'queens'
 const tie = computed(() => winners.value.length > 1)
 const winnerNames = computed(() => winners.value.map(item => item.name).join(' y '))
 
+/** The grand final (season Top 3): "temporada" instead of "semana", glitter and curtains */
+const finale = props.kind === 'queens' && props.special === 'final'
+const seasonLabel = props.seasonLabel?.trim() || ''
+const shiftS = finale && !reduced ? FINALE_SHIFT_S : 0
+const topThreeKicker = finale ? `Las finalistas de la temporada${seasonLabel ? ` ${seasonLabel}` : ''}` : 'Top 3 de la semana'
+
 const suspenseWords = computed(() => {
+  if (finale) return ['La', 'reina', 'de', 'la', 'temporada', ...(seasonLabel ? [seasonLabel] : []), 'es…']
   if (props.kind === 'queens') return ['La', 'reina', 'de', 'la', 'semana', 'es…']
   return tie.value ? ['Las', 'bandas', 'ganadoras', 'son…'] : ['La', 'banda', 'ganadora', 'es…']
 })
+/** Semi-final: the Top 3 are the queens who go through to the final, so the reveal opens with this line instead of the suspense one */
+const semifinalIntro = computed(() => props.kind === 'queens' && props.special === 'semifinal')
+const introWords = ['Las', 'reinas', 'del', 'top', '3', 'que', 'pasan', 'a', 'la', 'final', 'son…']
+const INTRO_WORD_S = 0.45
+const INTRO_HOLD_MS = 2200
+const introMs = Math.round(introWords.length * INTRO_WORD_S * 1000 + INTRO_HOLD_MS)
 const suspenseMs = computed(() => Math.round(suspenseWords.value.length * SUSPENSE_WORD_S * 1000 + SUSPENSE_HOLD_MS))
 
 /** The random order is client-only so server and client markup match (no hydration mismatch) */
 const order = ref<RevealItem[]>([])
 const steps = computed<Step[]>(() => [
   { key: 'dark', kind: 'dark', ms: DARK_MS },
+  ...(semifinalIntro.value ? [{ key: 'intro', kind: 'intro', ms: introMs } satisfies Step] : []),
   ...order.value.map((item): Step => ({ key: `item-${item.id}`, kind: 'item', ms: ITEM_MS, item })),
-  { key: 'suspense', kind: 'suspense', ms: suspenseMs.value },
+  ...(semifinalIntro.value ? [] : [{ key: 'suspense', kind: 'suspense', ms: suspenseMs.value } satisfies Step]),
   { key: 'fade', kind: 'fade', ms: FADE_MS },
-  { key: 'winner', kind: 'winner', ms: WINNER_MS },
+  { key: 'winner', kind: 'winner', ms: WINNER_MS + Math.round(shiftS * 1000) },
 ])
 
 const started = ref(false)
@@ -114,8 +138,8 @@ watch(index, () => {
   clearTimers()
   later(advance, current.value.ms)
   if (current.value.kind === 'winner') {
-    later(() => sound.play(), SOUND_AT_MS)
-    later(launchConfetti, CONFETTI_AT_MS)
+    later(() => sound.play(), SOUND_AT_MS + Math.round(shiftS * 1000))
+    later(launchConfetti, CONFETTI_AT_MS + Math.round(shiftS * 1000))
   }
 })
 
@@ -225,7 +249,7 @@ function enter(delay = 0) {
 const winnerPhoto = {
   initial: reduced ? false : { opacity: 0, scale: 0.3 },
   animate: { opacity: 1, scale: 1 },
-  transition: { type: 'spring' as const, stiffness: 80, damping: 13, delay: 0.3 },
+  transition: { type: 'spring' as const, stiffness: 80, damping: 13, delay: 0.3 + shiftS },
 }
 
 function placeLabel(place: number): string {
@@ -251,6 +275,9 @@ function placeLabel(place: number): string {
       <span class="reveal-stage__pool" />
     </div>
 
+    <!-- Grand final: glitter background that the curtains open onto (static with reduced motion) -->
+    <div v-if="finale && (reduced || current.kind === 'winner')" class="finale__glitter" aria-hidden="true" />
+
     <button
       v-if="sound.available.value && !reduced"
       type="button"
@@ -265,6 +292,19 @@ function placeLabel(place: number): string {
     <button ref="closeButton" type="button" class="btn btn--secondary reveal-stage__close" @click="emit('close')">
       {{ reduced ? 'Cerrar' : 'Saltar' }}
     </button>
+
+    <!-- Grand final: closed curtains that open from the centre to both sides before the winner appears -->
+    <div v-if="finale && !reduced && current.kind === 'winner'" class="finale__curtains" aria-hidden="true">
+      <span class="finale__curtain finale__curtain--left" />
+      <span class="finale__curtain finale__curtain--right" />
+      <span class="finale__seam" />
+    </div>
+
+    <!-- Semi-final / final: the badge stays up in the middle once the reveal has started -->
+    <span
+      v-if="special && started && (reduced || index > 0)"
+      class="badge badge--special reveal-stage__badge"
+    >{{ SEASON_RULE_KIND_LABELS[special] }}</span>
 
     <div v-if="started" class="reveal-stage__stage" aria-live="polite">
       <!-- Reduced motion: the result at once, nothing moves or advances by itself -->
@@ -307,7 +347,7 @@ function placeLabel(place: number): string {
         <template v-else-if="current.kind === 'item'">
           <span v-if="itemMotion(current.key).flash" class="scene__flash" aria-hidden="true" />
           <Motion as="p" class="kicker scene__kicker" v-bind="enter()">
-            {{ kind === 'bands' ? 'Las bandas' : 'Top 3 de la semana' }}
+            {{ kind === 'bands' ? 'Las bandas' : semifinalIntro ? 'Pasan a la final' : topThreeKicker }}
           </Motion>
           <div class="scene__frame" :class="kind === 'bands' ? 'scene__frame--band' : 'scene__frame--queen'">
             <Motion as="div" class="scene__photo" v-bind="itemMotion(current.key).photo">
@@ -317,6 +357,24 @@ function placeLabel(place: number): string {
           <Motion as="h2" class="display scene__name" v-bind="itemMotion(current.key).name">
             {{ current.item.name }}
           </Motion>
+        </template>
+
+        <!-- Semi-final opening: the line that introduces the queens going to the final -->
+        <template v-else-if="current.kind === 'intro'">
+          <p class="scene__spark" aria-hidden="true">✦ ✦ ✦</p>
+          <h2 class="display scene__intro" :style="{ '--out-delay': `${(current.ms - 600) / 1000}s` }">
+            <Motion
+              v-for="(word, position) in introWords"
+              :key="position"
+              as="span"
+              class="scene__word"
+              :initial="{ opacity: 0, y: 18, scale: 0.9 }"
+              :animate="{ opacity: 1, y: 0, scale: 1 }"
+              :transition="{ duration: 0.5, delay: 0.2 + position * INTRO_WORD_S }"
+            >
+              {{ word }}
+            </Motion>
+          </h2>
         </template>
 
         <!-- Suspense: the line appears word by word -->
@@ -343,7 +401,7 @@ function placeLabel(place: number): string {
 
         <!-- The winner: small to big, then second and third -->
         <template v-else>
-          <Motion as="h2" class="display scene__title" v-bind="enter(0.1)">
+          <Motion as="h2" class="display scene__title" v-bind="enter(0.1 + shiftS)">
             ¡Felicidragues, {{ winnerNames }}!
           </Motion>
           <div class="scene__winners" :class="{ 'scene__winners--tie': tie }">
@@ -354,12 +412,12 @@ function placeLabel(place: number): string {
                   <span class="scene__crown" aria-hidden="true">♛</span>
                 </Motion>
               </div>
-              <Motion as="figcaption" class="display scene__name" v-bind="enter(0.9)">
+              <Motion as="figcaption" class="display scene__name" v-bind="enter(0.9 + shiftS)">
                 {{ winner.name }}
               </Motion>
             </figure>
           </div>
-          <Motion v-if="runnersUp.length" as="div" class="scene__runners" v-bind="enter(RUNNERS_UP_DELAY_S)">
+          <Motion v-if="runnersUp.length" as="div" class="scene__runners" v-bind="enter(RUNNERS_UP_DELAY_S + shiftS)">
             <figure v-for="queen in runnersUp" :key="queen.id" class="scene__runner">
               <div class="scene__frame scene__frame--runner">
                 <div class="scene__photo">
@@ -443,6 +501,107 @@ function placeLabel(place: number): string {
   z-index: 3;
 }
 
+.finale__glitter {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at center, transparent 35%, rgb(60 0 40 / 55%) 100%),
+    #e91e8c url('/images/finale-glitter-bg.jpg') center / 900px auto repeat;
+  animation: finale-glitter-in 1.6s ease both;
+  animation-delay: calc(v-bind('CURTAIN_HOLD_S') * 1s);
+  pointer-events: none;
+}
+
+.finale__curtains {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+// Velvet panels: the theme's primary colour darkened, with vertical folds
+.finale__curtain {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 28%) 0 2.5rem, transparent 2.5rem 5rem),
+    linear-gradient(to bottom, color-mix(in srgb, var(--color-primary) 55%, #000), color-mix(in srgb, var(--color-primary) 30%, #000));
+  box-shadow: 0 0 3rem rgb(0 0 0 / 60%);
+  animation-duration: calc(v-bind('CURTAIN_OPEN_S') * 1s);
+  animation-delay: calc(v-bind('CURTAIN_HOLD_S') * 1s);
+  animation-timing-function: cubic-bezier(0.65, 0, 0.25, 1);
+  animation-fill-mode: both;
+
+  &--left {
+    left: 0;
+    border-right: 3px solid var(--color-highlight);
+    animation-name: curtain-left;
+  }
+
+  &--right {
+    right: 0;
+    border-left: 3px solid var(--color-highlight);
+    animation-name: curtain-right;
+  }
+}
+
+// The light between the curtains pulses while they are closed, then goes out as they open
+.finale__seam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 0.5rem;
+  background: var(--color-highlight);
+  box-shadow: 0 0 2rem 0.8rem var(--color-highlight);
+  transform: translateX(-50%);
+  animation:
+    seam-pulse 0.7s ease-in-out calc(v-bind('CURTAIN_HOLD_S') * 1s / 2) 2 both,
+    seam-out 0.4s ease-in calc(v-bind('CURTAIN_HOLD_S') * 1s) both;
+}
+
+@keyframes curtain-left {
+  to { transform: translateX(-102%); }
+}
+
+@keyframes curtain-right {
+  to { transform: translateX(102%); }
+}
+
+@keyframes seam-pulse {
+  50% { opacity: 0.35; }
+}
+
+@keyframes seam-out {
+  to { opacity: 0; }
+}
+
+@keyframes finale-glitter-in {
+  from { opacity: 0; }
+}
+
+.reveal-stage__badge {
+  position: absolute;
+  top: var(--space-5);
+  left: 50%;
+  z-index: 3;
+  padding: var(--space-2) var(--space-6);
+  font-size: clamp(1rem, 4.5vw, 1.6rem);
+  letter-spacing: 0.22em;
+  transform: translateX(-50%);
+  animation: badge-drop 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes badge-drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -1.5rem) scale(0.8);
+  }
+}
+
 .reveal-stage__sound {
   position: absolute;
   top: var(--space-4);
@@ -452,6 +611,7 @@ function placeLabel(place: number): string {
 
 .reveal-stage__stage {
   position: relative;
+  z-index: 1;
   display: grid;
   place-items: center;
   min-height: 0;
@@ -503,6 +663,29 @@ function placeLabel(place: number): string {
   text-shadow: var(--glow-primary);
   animation: scene-out 0.6s ease-in both;
   animation-delay: var(--out-delay);
+}
+
+// The semi-final line: bigger than the suspense one, with a highlighted gradient and a strong glow
+.scene__intro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.3em;
+  justify-content: center;
+  margin: 0;
+  font-size: clamp(2.3rem, 11vw, 4.2rem);
+  line-height: 1.1;
+  color: var(--reveal-text);
+  text-shadow: var(--glow-primary), 0 0 28px var(--color-highlight);
+  animation: scene-out 0.6s ease-in both;
+  animation-delay: var(--out-delay);
+}
+
+.scene__spark {
+  margin: 0;
+  font-size: clamp(1.4rem, 6vw, 2.2rem);
+  letter-spacing: 0.4em;
+  color: var(--color-highlight);
+  text-shadow: var(--glow-primary);
 }
 
 .scene__word {

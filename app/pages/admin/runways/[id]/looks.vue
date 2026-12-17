@@ -11,7 +11,7 @@ const { runway, categories, refresh: refreshRunway } = useAdminRunway()
 
 const { data, error: loadError, refresh } = await useAsyncData(`admin-runway-${runway.value.id}-looks`, async () => {
   const categoryIds = categories.value.map(category => category.id)
-  const [contestants, looks, judges, invitations, juryLooks, groups, groupPhotos] = await Promise.all([
+  const [contestants, looks, judges, invitations, juryLooks, groups, groupPhotos, finalists] = await Promise.all([
     // Only the queens of the runway's season
     supabase
       .from('season_participants')
@@ -33,6 +33,7 @@ const { data, error: loadError, refresh } = await useAsyncData(`admin-runway-${r
       .in('category_id', categoryIds),
     supabase.from('category_groups').select('id, category_id, position, name').in('category_id', categoryIds).order('position'),
     supabase.from('category_group_photos').select('group_id, category_id, image_url, image2_url, image3_url, image4_url').in('category_id', categoryIds),
+    supabase.from('runway_finalists').select('participant_id').eq('runway_id', runway.value.id),
   ])
   if (contestants.error) throw contestants.error
   if (looks.error) throw looks.error
@@ -41,6 +42,7 @@ const { data, error: loadError, refresh } = await useAsyncData(`admin-runway-${r
   if (juryLooks.error) throw juryLooks.error
   if (groups.error) throw groups.error
   if (groupPhotos.error) throw groupPhotos.error
+  if (finalists.error) throw finalists.error
 
   return {
     contestants: (contestants.data as unknown as { participant: Person }[])
@@ -55,6 +57,7 @@ const { data, error: loadError, refresh } = await useAsyncData(`admin-runway-${r
     juryLooks: juryLooks.data as JuryLookSummary[],
     groups: groups.data as GroupSummary[],
     groupPhotos: groupPhotos.data as GroupPhotos[],
+    finalistIds: finalists.data.map(row => row.participant_id),
   }
 })
 
@@ -91,8 +94,24 @@ const looksTabs = computed<{ id: LooksTab, label: string, done: number, total: n
   { id: 'jury', label: 'Jurados', done: data.value?.juryLooks.length ?? 0, total: (data.value?.judges.length ?? 0) * categories.value.length },
 ])
 
+// In a final: finalists walk the "finalists" categories, the other queens and the jury the "non finalists" ones (DRG-33)
+const finalistIds = computed(() => data.value?.finalistIds ?? [])
+/** Categories the jury can walk: every one but those reserved for the finalists */
+const juryCategories = computed(() => categories.value.filter(item => item.audience !== 'finalists'))
+/** Categories offered in the dropdown of the current tab */
+const categoryOptions = computed(() => (looksTab.value === 'jury' ? juryCategories.value : categories.value))
+
 const categoryId = ref(categories.value[0]?.id ?? '')
-const category = computed(() => categories.value.find(item => item.id === categoryId.value) ?? null)
+const category = computed(() => categoryOptions.value.find(item => item.id === categoryId.value) ?? null)
+// Switching tab can leave the selected category out of the dropdown: fall back to the first one
+watch(categoryOptions, (options) => {
+  if (!options.some(item => item.id === categoryId.value)) categoryId.value = options[0]?.id ?? ''
+})
+
+/** Queens that walk a category: all of them, the finalists, or the rest */
+const queensOf = (target: { audience: CategoryAudience } | null) => (data.value?.contestants ?? []).filter(queen =>
+  !target || isCategoryOpenTo(target.audience, { isFinalist: finalistIds.value.includes(queen.id), hasFinalists: finalistIds.value.length > 0 }))
+const categoryQueens = computed(() => queensOf(category.value))
 
 const categoryGroups = computed(() => data.value?.groups.filter(group => group.category_id === categoryId.value) ?? [])
 const groupPhotosById = computed(() => new Map(data.value?.groupPhotos.map(photos => [photos.group_id, photos])))
@@ -114,7 +133,8 @@ const snackbar = useSnackbar()
 const { saveLook, saveJuryLook } = useLookUpload()
 
 const pasteIsJury = computed(() => looksTab.value === 'jury')
-const pasteCandidates = computed(() => (pasteIsJury.value ? data.value?.judges : data.value?.contestants) ?? [])
+const pasteCategory = computed(() => categoryOptions.value.find(item => item.id === pasteCategoryId.value) ?? null)
+const pasteCandidates = computed(() => (pasteIsJury.value ? data.value?.judges : queensOf(pasteCategory.value)) ?? [])
 const pasteExisting = (personId: string) =>
   (pasteIsJury.value ? juryLooksByKey.value : looksByKey.value).get(lookKey(pasteCategoryId.value, personId))
 const pasteTargetLook = computed(() => pasteExisting(pasteTargetId.value))
@@ -233,10 +253,10 @@ async function savePasted(): Promise<void> {
       </button>
     </div>
 
-    <div v-if="categories.length > 1" class="field">
+    <div v-if="categoryOptions.length > 1" class="field">
       <label for="looks-category" class="field__label">Categoría</label>
       <select id="looks-category" v-model="categoryId" class="field__input">
-        <option v-for="item in categories" :key="item.id" :value="item.id">
+        <option v-for="item in categoryOptions" :key="item.id" :value="item.id">
           {{ item.title }}
         </option>
       </select>
@@ -274,9 +294,12 @@ async function savePasted(): Promise<void> {
           Terminar de editar
         </button>
       </div>
-      <ul v-if="data?.contestants.length && category" class="row-list">
+      <p v-if="category && category.audience !== 'everyone'" class="hint">
+        {{ category.audience === 'finalists' ? 'Solo las finalistas desfilan en esta categoría.' : 'Esta categoría es para el resto de reinas: las finalistas no desfilan aquí. Hay que confirmar las finalistas antes de subir looks.' }}
+      </p>
+      <ul v-if="categoryQueens.length && category" class="row-list">
         <LookEditRow
-          v-for="contestant in data.contestants"
+          v-for="contestant in categoryQueens"
           :key="`${category.id}:${contestant.id}`"
           :category-id="category.id"
           :contestant="contestant"
@@ -286,6 +309,9 @@ async function savePasted(): Promise<void> {
           @changed="refreshAll()"
         />
       </ul>
+      <p v-else-if="data?.contestants.length" class="empty">
+        Aún no hay reinas para esta categoría: confirma las finalistas en la página de la semana.
+      </p>
       <p v-else class="empty">
         Aún no hay concursantes en la temporada. Añádelas en <NuxtLink to="/admin/seasons" class="link">Temporadas</NuxtLink>.
       </p>
@@ -376,10 +402,10 @@ async function savePasted(): Promise<void> {
   >
     <form class="form" @submit.prevent="savePasted">
       <img v-if="pastedPreview" class="paste-preview" :src="pastedPreview" alt="Imagen pegada">
-      <div v-if="categories.length > 1" class="field">
+      <div v-if="categoryOptions.length > 1" class="field">
         <label for="paste-category" class="field__label">Categoría</label>
         <select id="paste-category" v-model="pasteCategoryId" class="field__input" required @change="pasteTargetId = ''">
-          <option v-for="item in categories" :key="item.id" :value="item.id">
+          <option v-for="item in categoryOptions" :key="item.id" :value="item.id">
             {{ item.title }}
           </option>
         </select>
