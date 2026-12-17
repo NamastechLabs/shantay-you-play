@@ -18,6 +18,19 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.21.0',
+    date: '2026-12-17',
+    title: 'Semifinal y gran final',
+    features: [
+      'La temporada termina con una semifinal y una gran final, con su insignia brillante en la portada, en la pasarela, en la votación y en el Werk Room.',
+      'En la semifinal juegan todas y el jurado elige a las reinas que se quedan por el camino.',
+      'En la gran final solo compiten las finalistas, y el resto de reinas y el jurado desfilan aparte en «Las que brillaron en el camino» y votan por su favorita.',
+      'La revelación de la semifinal arranca con «Las reinas del top 3 que pasan a la final son…».',
+      'La revelación de la gran final abre unas cortinas sobre un fondo de purpurina antes de coronar a la reina de la temporada.',
+      'La portada muestra los looks del jurado también durante la votación y la revelación.',
+    ],
+  },
+  {
     version: '0.20.0',
     date: '2026-12-02',
     title: 'Llegan las temporadas',

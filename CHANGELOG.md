@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-17
+
 ### Changed
 
 - The "Las finalistas de la temporada N" heading of the grand final's public runway page is a sequin banner with a crown at the start, left-aligned and with a dark veil for contrast (DRG-33)
