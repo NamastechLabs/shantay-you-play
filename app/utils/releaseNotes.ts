@@ -18,6 +18,15 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.22.0',
+    date: '2026-12-17',
+    title: 'El repaso de la temporada',
+    features: [
+      'Cuando la gran final llega a la pasarela, tras el vídeo de introducción, se reproduce a pantalla completa un repaso con el mejor momento y el momento más difícil de cada reina de la temporada.',
+      'Si llegas tarde, puedes volver a verlo con «Ver el resumen de la temporada» en la página de inicio.',
+    ],
+  },
+  {
     version: '0.21.0',
     date: '2026-12-17',
     title: 'Semifinal y gran final',
