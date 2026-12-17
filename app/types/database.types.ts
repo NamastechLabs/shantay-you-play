@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "categories": {
                   Row: {
-                    "created_at": string,"id": string,"intro_text": string | null,"kind": Database["public"]["Enums"]["category_kind"],"runway_id": string,"title": string,"updated_at": string
+                    "audience": Database["public"]["Enums"]["category_audience"],"created_at": string,"id": string,"intro_text": string | null,"kind": Database["public"]["Enums"]["category_kind"],"runway_id": string,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"intro_text"?: string | null,"kind"?: Database["public"]["Enums"]["category_kind"],"runway_id": string,"title": string,"updated_at"?: string
+                    "audience"?: Database["public"]["Enums"]["category_audience"],"created_at"?: string,"id"?: string,"intro_text"?: string | null,"kind"?: Database["public"]["Enums"]["category_kind"],"runway_id": string,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"intro_text"?: string | null,"kind"?: Database["public"]["Enums"]["category_kind"],"runway_id"?: string,"title"?: string,"updated_at"?: string
+                    "audience"?: Database["public"]["Enums"]["category_audience"],"created_at"?: string,"id"?: string,"intro_text"?: string | null,"kind"?: Database["public"]["Enums"]["category_kind"],"runway_id"?: string,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -382,6 +382,84 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"runway_finalists": {
+                  Row: {
+                    "created_at": string,"participant_id": string,"runway_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"participant_id": string,"runway_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"participant_id"?: string,"runway_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "runway_finalists_participant_id_fkey"
+      columns: ["participant_id"]
+isOneToOne: false
+      referencedRelation: "participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "runway_finalists_runway_id_fkey"
+      columns: ["runway_id"]
+isOneToOne: false
+      referencedRelation: "runways"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"season_eliminations": {
+                  Row: {
+                    "created_at": string,"participant_id": string,"runway_id": string,"season_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"participant_id": string,"runway_id": string,"season_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"participant_id"?: string,"runway_id"?: string,"season_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "season_eliminations_participant_id_fkey"
+      columns: ["participant_id"]
+isOneToOne: false
+      referencedRelation: "participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "season_eliminations_runway_id_fkey"
+      columns: ["runway_id"]
+isOneToOne: false
+      referencedRelation: "runways"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "season_eliminations_season_id_fkey"
+      columns: ["season_id"]
+isOneToOne: false
+      referencedRelation: "seasons"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"season_rules": {
+                  Row: {
+                    "created_at": string,"eliminated_count": number | null,"finalists_count": number | null,"finalists_source": Database["public"]["Enums"]["finalists_source"] | null,"id": string,"kind": Database["public"]["Enums"]["season_rule_kind"],"season_id": string,"updated_at": string,"week_number": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"eliminated_count"?: number | null,"finalists_count"?: number | null,"finalists_source"?: Database["public"]["Enums"]["finalists_source"] | null,"id"?: string,"kind": Database["public"]["Enums"]["season_rule_kind"],"season_id": string,"updated_at"?: string,"week_number": number
+                  }
+                  Update: {
+                    "created_at"?: string,"eliminated_count"?: number | null,"finalists_count"?: number | null,"finalists_source"?: Database["public"]["Enums"]["finalists_source"] | null,"id"?: string,"kind"?: Database["public"]["Enums"]["season_rule_kind"],"season_id"?: string,"updated_at"?: string,"week_number"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "season_rules_season_id_fkey"
+      columns: ["season_id"]
+isOneToOne: false
+      referencedRelation: "seasons"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"season_participants": {
                   Row: {
                     "created_at": string,"participant_id": string,"season_id": string
@@ -473,7 +551,13 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "can_access_category":
+            "is_runway_finalist":
+{ Args: { "p_participant_id": string,"p_runway_id": string }; Returns: boolean
+                           },
+"runway_has_finalists":
+{ Args: { "p_runway_id": string }; Returns: boolean
+                           },
+"can_access_category":
 { Args: { "p_category_id": string }; Returns: boolean
                            },
 "can_access_runway":
@@ -571,7 +655,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "category_kind": "individual"|"group","participant_role": "jurado"|"concursante"|"invitado","ranking_stage": "cross"|"jury","runway_status": "draft"|"werk_room"|"runway"|"voting"|"reveal"|"closed","season_status": "draft"|"active"|"closed"
+            "category_audience": "everyone"|"finalists"|"non_finalists","category_kind": "individual"|"group","finalists_source": "last_runway"|"season_points","participant_role": "jurado"|"concursante"|"invitado","ranking_stage": "cross"|"jury","runway_status": "draft"|"werk_room"|"runway"|"voting"|"reveal"|"closed","season_rule_kind": "semifinal"|"final","season_status": "draft"|"active"|"closed"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -691,7 +775,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "category_kind": ["individual", "group"],"participant_role": ["jurado", "concursante", "invitado"],"ranking_stage": ["cross", "jury"],"runway_status": ["draft", "werk_room", "runway", "voting", "reveal", "closed"],"season_status": ["draft", "active", "closed"]
+            "category_audience": ["everyone", "finalists", "non_finalists"],"category_kind": ["individual", "group"],"finalists_source": ["last_runway", "season_points"],"participant_role": ["jurado", "concursante", "invitado"],"ranking_stage": ["cross", "jury"],"runway_status": ["draft", "werk_room", "runway", "voting", "reveal", "closed"],"season_rule_kind": ["semifinal", "final"],"season_status": ["draft", "active", "closed"]
           }
         }
 } as const

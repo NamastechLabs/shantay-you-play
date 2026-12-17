@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Season rules for the semi-final and the final: a judge configures them in the new "Reglas" tab of `/admin/seasons/[id]` (week, queens eliminated, number of finalists and whether they are proposed from the last runway or the season points). In the semi-final everyone plays and the judge confirms the eliminated queens; in the final the judge confirms the finalists, who walk a "finalists only" category while the rest walk an "everyone else" category and vote. Only finalists can be voted in a final and they do not vote in it. Adds a migration (DRG-33)
+- "Semifinal" / "Gran final" badge (pink sequin background, glow and shimmer) on the homepage, runway, vote and Werk Room pages for special weeks (DRG-33)
+- The Top 3 reveal of the semi-final opens with "Las reinas del top 3 que pasan a la final son…" in a highlighted line, and shows the wide semi-final badge at the top of the stage; the final shows its badge too (DRG-33)
+- Categories by audience in a final: on the homepage and in the Werk Room finalists only see their categories and everybody else (other queens and the jury) theirs; the admin looks page lists only the queens who walk the selected category and hides finalists-only categories on the jury tab. Adds a migration so the jury cannot upload to a finalists-only category (DRG-33)
+- From the runway stage on, the homepage only lists the finalists' categories; the public runway page shows the looks of the rest of the queens after the jury under "Las que brillaron en el camino" (DRG-33)
+- The homepage shows the jury's looks in the runway, voting and reveal stages, not only in runway (DRG-33)
+- Grand final reveal: "Las finalistas de la temporada N" and "La reina de la temporada N es…", and on the winner step velvet curtains open from the centre to both sides over a glitter background before the winner appears (DRG-33)
+
 ## [0.20.0] - 2026-12-02
 
 ### Added

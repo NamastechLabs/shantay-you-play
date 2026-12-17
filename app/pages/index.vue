@@ -7,9 +7,11 @@ import type { RevealItem } from '~/components/RevealStage.vue'
 import type { SummaryBand, SummaryQueen } from '~/components/RunwayVotingSummary.vue'
 
 interface OpenRunway extends Pick<Tables<'runways'>, 'id' | 'week_number' | 'runway_date' | 'status' | 'top_three_revealed'> {
-  categories: Pick<Tables<'categories'>, 'id' | 'title' | 'intro_text' | 'kind'>[]
+  categories: Pick<Tables<'categories'>, 'id' | 'title' | 'intro_text' | 'kind' | 'audience'>[]
+  /** Every category, also the ones not shown on the page (the jury walks the "rest of the queens" category of a final) */
+  allCategories?: Pick<Tables<'categories'>, 'id' | 'title' | 'intro_text' | 'kind' | 'audience'>[]
   /** The active season (the queries only return runways of it) */
-  seasons: Pick<Tables<'seasons'>, 'name'>
+  seasons: Pick<Tables<'seasons'>, 'name'> & { season_rules: Pick<Tables<'season_rules'>, 'kind' | 'week_number'>[] }
 }
 
 interface MyLook {
@@ -49,7 +51,9 @@ interface RunwayAction {
   label: string
 }
 
-const RUNWAY_COLUMNS ='id, week_number, runway_date, status, top_three_revealed, categories(id, title, intro_text, kind), seasons!inner(status, name)'
+/** The jury's looks are on the homepage from the runway on */
+const JURY_STATUSES: readonly string[] = ['runway', 'voting', 'reveal']
+const RUNWAY_COLUMNS ='id, week_number, runway_date, status, top_three_revealed, categories(id, title, intro_text, kind, audience), seasons!inner(status, name, season_rules(kind, week_number))'
 
 const supabase = useSupabaseClient()
 const { loadTopThree, loadWinners, loadBandResult } = useRunwayResults()
@@ -65,7 +69,7 @@ function onSubcategoryPending(categoryId: string, pending: boolean): void {
 
 // RLS already hides drafts from contestants
 const { data, error, refresh } = await useAsyncData('home', async (): Promise<HomeData> => {
-  const { data: runways, error } = await supabase
+  const { data: allRunways, error } = await supabase
     .from('runways')
     .select(RUNWAY_COLUMNS)
     .eq('seasons.status', 'active')
@@ -74,6 +78,7 @@ const { data, error, refresh } = await useAsyncData('home', async (): Promise<Ho
     .order('created_at', { referencedTable: 'categories', ascending: true })
 
   if (error) throw error
+  const runways = await withVisibleCategories(allRunways)
 
   const revealRunway = runways.find(runway => runway.status === 'reveal')
   const revealGroup = revealRunway?.categories.find(category => category.kind === 'group')
@@ -83,7 +88,7 @@ const { data, error, refresh } = await useAsyncData('home', async (): Promise<Ho
     revealRunway ? loadTopThree(revealRunway.id) : [],
     revealGroup ? loadBandResult(revealGroup.id) : [],
     loadVotedRunwayIds(runways),
-    featured?.status === 'runway' ? loadJury(featured) : [],
+    featured && JURY_STATUSES.includes(featured.status) ? loadJury(featured) : [],
     featured?.status === 'runway' ? loadMyLooks(featured) : [],
     featured?.status === 'runway' ? loadMyGroup(featured) : null,
     // Last week only fills the page while this one has not started (Werk Room) or there is none: from the runway on it is noise
@@ -95,12 +100,40 @@ const { data, error, refresh } = await useAsyncData('home', async (): Promise<Ho
   return { runways, votedRunwayIds, topThree, bands, jury, myLooks, myGroup, previousWeek, votingSummary }
 })
 
+/**
+ * In a final the finalists see their categories and everybody else (the other queens and the jury) theirs
+ * (DRG-33): each runway keeps only the categories the signed-in person walks.
+ */
+async function withVisibleCategories(runways: OpenRunway[]): Promise<OpenRunway[]> {
+  if (!runways.length) return runways
+  const { data: rows, error: finalistsError } = await supabase
+    .from('runway_finalists')
+    .select('runway_id, participant_id')
+    .in('runway_id', runways.map(runway => runway.id))
+  if (finalistsError) throw finalistsError
+
+  const isJury = participant.value?.role !== 'concursante'
+  return runways.map(runway => ({
+    ...runway,
+    allCategories: runway.categories,
+    // Werk Room: each person sees the categories she walks. From the runway on, everybody sees the finalists' ones
+    categories: runway.status === 'werk_room'
+      ? categoriesForViewer(
+          runway.categories,
+          rows.filter(row => row.runway_id === runway.id).map(row => row.participant_id),
+          participant.value?.id,
+          isJury,
+        )
+      : competingCategories(runway.categories),
+  }))
+}
+
 /** Looks are readable from voting on (RLS), and so are the photos of the bands */
 async function loadVotingSummary(runway: OpenRunway): Promise<HomeData['votingSummary']> {
   const groupCategoryIds = runway.categories.filter(category => category.kind === 'group').map(category => category.id)
   const individualCategories = runway.categories.filter(category => category.kind === 'individual')
 
-  const [looks, groups, photos] = await Promise.all([
+  const [looks, groups, photos, finalists] = await Promise.all([
     supabase
       .from('looks')
       .select('category_id, image_url, participant:participants!looks_participant_id_fkey(id, name, drag_name), category:categories!looks_category_id_fkey!inner(runway_id)')
@@ -112,7 +145,10 @@ async function loadVotingSummary(runway: OpenRunway): Promise<HomeData['votingSu
     groupCategoryIds.length
       ? supabase.from('category_group_photos').select('group_id, image_url, image2_url, image3_url, image4_url').in('category_id', groupCategoryIds)
       : { data: [], error: null },
+    // A final is voted among its finalists only
+    supabase.from('runway_finalists').select('participant_id').eq('runway_id', runway.id),
   ])
+  if (finalists.error) throw finalists.error
   if (looks.error) throw looks.error
   if (groups.error) throw groups.error
   if (photos.error) throw photos.error
@@ -127,8 +163,10 @@ async function loadVotingSummary(runway: OpenRunway): Promise<HomeData['votingSu
   // when there is more than one
   const titleByCategory = new Map(runway.categories.map(category => [category.id, category.title]))
   const byQueen = new Map<string, SummaryQueen>()
+  const finalistIds = new Set(finalists.data.map(row => row.participant_id))
   for (const look of looks.data) {
     if (byQueen.has(look.participant.id)) continue
+    if (finalistIds.size && !finalistIds.has(look.participant.id)) continue
     byQueen.set(look.participant.id, {
       id: look.participant.id,
       name: look.participant.drag_name ?? look.participant.name,
@@ -141,7 +179,9 @@ async function loadVotingSummary(runway: OpenRunway): Promise<HomeData['votingSu
 }
 
 async function loadMyLooks(runway: OpenRunway): Promise<MyLook[]> {
-  const categoryIds = runway.categories.map(category => category.id)
+  // Every category, not only the ones listed: in a final the other queens and the jury walk the "rest of the queens" one
+  const walked = runway.allCategories ?? runway.categories
+  const categoryIds = walked.map(category => category.id)
   if (!categoryIds.length || !participant.value) return []
 
   // The jury (judges and special guests) keeps its looks in jury_looks, queens in looks
@@ -153,7 +193,7 @@ async function loadMyLooks(runway: OpenRunway): Promise<MyLook[]> {
     .in('category_id', categoryIds)
   if (looksError) throw looksError
 
-  const titleByCategory = new Map(runway.categories.map(category => [category.id, category.title]))
+  const titleByCategory = new Map(walked.map(category => [category.id, category.title]))
   return rows.map(row => ({
     intro: row.intro,
     categoryTitle: titleByCategory.get(row.category_id) ?? '',
@@ -199,7 +239,7 @@ async function loadPreviousWeek(): Promise<HomeData['previousWeek']> {
     .limit(1)
   if (closedError) throw closedError
 
-  const runway = closed[0]
+  const runway = (await withVisibleCategories(closed))[0]
   if (!runway) return null
   const winners = await loadWinners([runway.id])
   return { runway, winner: winners[runway.id] ?? null }
@@ -209,7 +249,9 @@ async function loadPreviousWeek(): Promise<HomeData['previousWeek']> {
 useRunwaysRealtime(refresh)
 
 async function loadJury(runway: OpenRunway): Promise<JuryMember[]> {
-  const categoryIds = runway.categories.map(category => category.id)
+  // The jury walks the "rest of the queens" category of a final, which the page does not list
+  const juryCategories = runway.allCategories ?? runway.categories
+  const categoryIds = juryCategories.map(category => category.id)
   if (!categoryIds.length) return []
 
   const { data: rows, error: juryError } = await supabase
@@ -219,13 +261,13 @@ async function loadJury(runway: OpenRunway): Promise<JuryMember[]> {
     .order('created_at', { ascending: true })
   if (juryError) throw juryError
 
-  const titleByCategory = new Map(runway.categories.map(category => [category.id, category.title]))
+  const titleByCategory = new Map(juryCategories.map(category => [category.id, category.title]))
   return rows.map(row => ({
     id: row.id,
     photos: lookPhotos(row),
     intro: row.intro,
     name: row.participant.drag_name ?? row.participant.name,
-    categoryTitle: runway.categories.length > 1 ? titleByCategory.get(row.category_id) ?? null : null,
+    categoryTitle: juryCategories.length > 1 ? titleByCategory.get(row.category_id) ?? null : null,
   }))
 }
 
@@ -362,7 +404,7 @@ const hidePreparingStatus = computed(() =>
 )
 // Whether the signed-in person already cast a ballot in the week's runway (voting only)
 const hasVotedThisWeek = computed(() => !!weekRunway.value && (data.value?.votedRunwayIds.includes(weekRunway.value.id) ?? false))
-const runwayJury = computed(() => (weekRunway.value?.status === 'runway' ? data.value?.jury ?? [] : []))
+const runwayJury = computed(() => (weekRunway.value && JURY_STATUSES.includes(weekRunway.value.status) ? data.value?.jury ?? [] : []))
 
 // The queen's own look, ready to paste into the WhatsApp group where everyone comments
 const myLooks = computed(() => (weekRunway.value?.status === 'runway' ? data.value?.myLooks ?? [] : []))
@@ -497,6 +539,8 @@ function primaryAction(runway: OpenRunway): RunwayAction | null {
         :key="`${weekRunway?.id}-${stagePhase}`"
         :kind="stagePhase"
         :items="stageItems"
+        :special="weekRunway ? specialRunwayKind(weekRunway.seasons, weekRunway.week_number) : null"
+        :season-label="weekRunway?.seasons.name.replace(/^temporada\s+/i, '')"
         @close="closeRevealStage"
       />
       <RunwayVotingSummary
@@ -526,6 +570,7 @@ function primaryAction(runway: OpenRunway): RunwayAction | null {
           <span class="week-hero__part">{{ weekRunway.seasons.name }}</span> · <span class="week-hero__part">Semana {{ weekRunway.week_number }}</span><template v-if="weekRunway.status === 'werk_room'"> · <span class="week-hero__part">{{ formatRunwayDate(weekRunway.runway_date) }}</span></template>
         </p>
         <StatusBadge :status="weekRunway.status" />
+        <span v-if="specialRunwayKind(weekRunway.seasons, weekRunway.week_number)" class="badge badge--special">{{ SEASON_RULE_KIND_LABELS[specialRunwayKind(weekRunway.seasons, weekRunway.week_number)!] }}</span>
       </div>
 
       <h1 id="week-title" class="display week-hero__title">

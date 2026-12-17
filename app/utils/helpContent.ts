@@ -70,7 +70,7 @@ export const HELP_COPY = {
   rolesTitle: 'Dos tipos de reina',
   roles: [
     { title: 'Concursante', text: 'Sube sus looks, desfila, vota y compite por la corona de la semana.' },
-    { title: 'Jurado', text: 'Gestiona temporadas (cada una con sus participantes y un máximo opcional de pasarelas; solo hay una activa a la vez), semanas, categorías, subcategorías (opcionales, solo en categorías individuales: al menos una por reina; puede asignar o liberar la de cualquier reina), grupos y participantes, sube el vídeo de introducción de la pasarela (vertical 9:16, MP4, máximo 50 MB; reemplaza al anterior) cambia la etapa de cada pasarela (para pasar del Werk Room a la Pasarela, cada grupo de una categoría grupal necesita al menos una foto) y descarga un ZIP de la semana (datos y fotos) para escribir los comentarios con una IA. También desfila, pero sus looks no se votan ni puntúan. Sus looks y presentaciones, igual que los de las invitadas especiales, están en «Mis looks». En las categorías grupales vota qué grupo gana.' },
+    { title: 'Jurado', text: 'Gestiona temporadas (cada una con sus participantes, un máximo opcional de pasarelas y las reglas de la semifinal y la gran final; solo hay una activa a la vez), semanas, categorías, subcategorías (opcionales, solo en categorías individuales: al menos una por reina; puede asignar o liberar la de cualquier reina), grupos y participantes, sube el vídeo de introducción de la pasarela (vertical 9:16, MP4, máximo 50 MB; reemplaza al anterior) cambia la etapa de cada pasarela (para pasar del Werk Room a la Pasarela, cada grupo de una categoría grupal necesita al menos una foto) y descarga un ZIP de la semana (datos y fotos) para escribir los comentarios con una IA. También desfila, pero sus looks no se votan ni puntúan. Sus looks y presentaciones, igual que los de las invitadas especiales, están en «Mis looks». En las categorías grupales vota qué grupo gana.' },
   ] satisfies HelpFact[],
 
   stagesTitle: 'Las etapas de cada semana',
@@ -136,6 +136,15 @@ export const HELP_COPY = {
   ] satisfies HelpFact[],
 
   groupHelpLink: 'Ver cómo funciona la votación de las bandas',
+
+  finaleTitle: 'Semifinal y gran final',
+  finaleIntro: 'La temporada termina por todo lo alto: el jurado marca qué semanas son la semifinal y la gran final, y esas noches cambian algunas reglas.',
+  finale: [
+    { title: 'La semifinal', text: 'Juegan todas las reinas y presentan sus looks como cualquier otra semana. Al cerrarla, el jurado elige a las reinas eliminadas (por defecto, las últimas de la clasificación). Las eliminadas siguen en el juego: pueden votar y subir looks, pero ya no optan a la final.' },
+    { title: 'La gran final', text: 'Solo compiten las finalistas, que el jurado confirma según la clasificación de la temporada. Ellas desfilan con una categoría propia, «Solo las finalistas».' },
+    { title: 'Si no eres finalista', text: 'Sigues en la gala: subes el look que quieras en la categoría del resto de reinas, que no compite por el título, y votas por tu favorita entre las finalistas.' },
+    { title: 'Si eres finalista', text: 'Compites por el título, así que esa noche no votas. Gana la finalista con más puntos en los votos de todas las demás.' },
+  ] satisfies HelpFact[],
 
   scoringTitle: 'Cómo se cuentan los puntos',
   scoringIntro: 'Cada voto reparte puntos según el lugar en que pongas a cada reina:',

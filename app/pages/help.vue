@@ -8,6 +8,7 @@ const sections = [
   { id: 'roles', label: copy.rolesTitle },
   { id: 'etapas', label: copy.stagesTitle },
   { id: 'categorias-grupales', label: copy.groupTitle },
+  { id: 'final-temporada', label: copy.finaleTitle },
   { id: 'puntos', label: copy.scoringTitle },
   { id: 'seguridad', label: copy.securityTitle },
   { id: 'instalar', label: copy.installTitle },
@@ -147,6 +148,21 @@ useSeoMeta({ robots: 'noindex' })
           <NuxtLink :to="GROUP_VOTING_HELP_PATH" class="btn btn--secondary help__back">
             {{ copy.groupHelpLink }}
           </NuxtLink>
+        </section>
+
+        <section class="help__section" aria-labelledby="final-temporada">
+          <h2 id="final-temporada">
+            {{ copy.finaleTitle }}
+          </h2>
+          <p>{{ copy.finaleIntro }}</p>
+          <PhoneCollapse show-label="Ver cómo funcionan" hide-label="Ocultar los detalles">
+            <ul class="help__grid">
+              <li v-for="item in copy.finale" :key="item.title" class="card">
+                <h3>{{ item.title }}</h3>
+                <p>{{ item.text }}</p>
+              </li>
+            </ul>
+          </PhoneCollapse>
         </section>
 
         <section class="help__section" aria-labelledby="puntos">

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Tables } from '~/types/database.types'
 
-type Runway = Pick<Tables<'runways'>, 'id' | 'week_number' | 'runway_date' | 'status'>
-type Category = Pick<Tables<'categories'>, 'id' | 'title' | 'intro_text' | 'kind'>
+type Runway = Pick<Tables<'runways'>, 'id' | 'week_number' | 'runway_date' | 'status'> & { seasons: { season_rules: { kind: SeasonRuleKind, week_number: number }[] } }
+type Category = Pick<Tables<'categories'>, 'id' | 'title' | 'intro_text' | 'kind' | 'audience'>
 type MyLook = Pick<Tables<'looks'>, 'id' | 'category_id' | 'participant_id' | 'intro'> & LookImages
 
 interface TeamMember {
@@ -92,7 +92,7 @@ const { data, error, refresh } = await useAsyncData(`werk-room-${route.params.we
 
   const runway = await supabase
     .from('runways')
-    .select('id, week_number, runway_date, status, seasons!inner(status)')
+    .select('id, week_number, runway_date, status, seasons!inner(status, season_rules(kind, week_number))')
     .eq('seasons.status', 'active')
     .eq('week_number', weekNumber)
     .maybeSingle()
@@ -101,12 +101,23 @@ const { data, error, refresh } = await useAsyncData(`werk-room-${route.params.we
 
   const categories = await supabase
     .from('categories')
-    .select('id, title, intro_text, kind')
+    .select('id, title, intro_text, kind, audience')
     .eq('runway_id', runway.data.id)
     .order('created_at', { ascending: true })
   if (categories.error) throw categories.error
 
   const participantId = participant.value?.id
+
+  // Final: finalists walk their own category, the rest walk the "non finalists" one (DRG-33)
+  const finalists = await supabase.from('runway_finalists').select('participant_id').eq('runway_id', runway.data.id)
+  if (finalists.error) throw finalists.error
+  categories.data = categoriesForViewer(
+    categories.data,
+    finalists.data.map(row => row.participant_id),
+    participantId,
+    participant.value?.role !== 'concursante',
+  )
+
   const categoryIds = categories.data.map(category => category.id)
   if (!participantId || !categoryIds.length) return { runway: runway.data, categories: categories.data, looks: [], subcategories: {}, teams: {} }
 
@@ -183,7 +194,7 @@ const multipleCategories = computed(() => (data.value?.categories.length ?? 0) >
       <header class="page-header">
         <div class="page-header__titles">
           <p class="kicker">
-            Semana {{ data.runway.week_number }} · {{ formatRunwayDate(data.runway.runway_date) }}
+            Semana {{ data.runway.week_number }}<template v-if="specialRunwayKind(data.runway.seasons, data.runway.week_number)"> · {{ SEASON_RULE_KIND_LABELS[specialRunwayKind(data.runway.seasons, data.runway.week_number)!] }}</template> · {{ formatRunwayDate(data.runway.runway_date) }}
           </p>
           <h1>Tu look para {{ runwayTitle(data.categories) }}</h1>
         </div>

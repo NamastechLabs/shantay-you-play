@@ -3,16 +3,17 @@ import type { AdminCategory } from '~/composables/useAdminRunway'
 import type { Enums } from '~/types/database.types'
 
 type CategoryKind = Enums<'category_kind'>
+type CategoryAudience = Enums<'category_audience'>
 
 const supabase = useSupabaseClient()
 const { runway, categories, refresh } = useAdminRunway()
 const { listCategoryFiles, removeFiles } = useParticipantFiles()
 
 // --- Edit title / intro, delete ----------------------------------------------
-const categoryDrafts = reactive<Record<string, { title: string, intro: string, kind: CategoryKind }>>({})
+const categoryDrafts = reactive<Record<string, { title: string, intro: string, kind: CategoryKind, audience: CategoryAudience }>>({})
 watch(categories, (list) => {
   for (const category of list) {
-    categoryDrafts[category.id] ??= { title: category.title, intro: category.intro_text ?? '', kind: category.kind }
+    categoryDrafts[category.id] ??= { title: category.title, intro: category.intro_text ?? '', kind: category.kind, audience: category.audience }
   }
 }, { immediate: true })
 
@@ -21,7 +22,7 @@ const snackbar = useSnackbar()
 
 const categoryChanged = (category: AdminCategory): boolean => {
   const draft = categoryDrafts[category.id]
-  return !!draft && (draft.title.trim() !== category.title || (draft.intro.trim() || null) !== category.intro_text || draft.kind !== category.kind)
+  return !!draft && (draft.title.trim() !== category.title || (draft.intro.trim() || null) !== category.intro_text || draft.kind !== category.kind || draft.audience !== category.audience)
 }
 
 // A runway has either one group category on its own or individual categories only
@@ -40,7 +41,7 @@ async function saveCategory(category: AdminCategory): Promise<void> {
   try {
     const { error } = await supabase
       .from('categories')
-      .update({ title: draft.title.trim(), intro_text: draft.intro.trim() || null, kind: draft.kind })
+      .update({ title: draft.title.trim(), intro_text: draft.intro.trim() || null, kind: draft.kind, audience: draft.audience })
       .eq('id', category.id)
     if (error) throw error
     await refresh()
@@ -163,6 +164,14 @@ async function createCategory(): Promise<void> {
           </option>
           <option value="group">
             Grupal (dos grupos)
+          </option>
+        </select>
+      </div>
+      <div class="field">
+        <label :for="`category-audience-${category.id}`" class="field__label">Quién desfila</label>
+        <select :id="`category-audience-${category.id}`" v-model="categoryDrafts[category.id]!.audience" class="field__input">
+          <option v-for="audience in CATEGORY_AUDIENCES" :key="audience" :value="audience">
+            {{ CATEGORY_AUDIENCE_LABELS[audience] }}
           </option>
         </select>
       </div>
