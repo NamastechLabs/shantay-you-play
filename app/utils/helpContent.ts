@@ -142,6 +142,7 @@ export const HELP_COPY = {
   finale: [
     { title: 'La semifinal', text: 'Juegan todas las reinas y presentan sus looks como cualquier otra semana. Al cerrarla, el jurado elige a las reinas eliminadas (por defecto, las últimas de la clasificación). Las eliminadas siguen en el juego: pueden votar y subir looks, pero ya no optan a la final.' },
     { title: 'La gran final', text: 'Solo compiten las finalistas, que el jurado confirma según la clasificación de la temporada. Ellas desfilan con una categoría propia, «Solo las finalistas».' },
+    { title: 'El repaso de la temporada', text: 'Cuando la gran final llega a la pasarela, tras el vídeo de introducción, se reproduce a pantalla completa un repaso de la temporada: el mejor momento (la semana en que más puntos sumó) y el momento más difícil (la semana en que menos) de cada reina, no solo de las finalistas. Puedes saltarlo y, si llegas tarde, volver a verlo con «Ver el resumen de la temporada» en la página de inicio.' },
     { title: 'Si no eres finalista', text: 'Sigues en la gala: subes el look que quieras en la categoría del resto de reinas, que no compite por el título, y votas por tu favorita entre las finalistas.' },
     { title: 'Si eres finalista', text: 'Compites por el título, así que esa noche no votas. Gana la finalista con más puntos en los votos de todas las demás.' },
   ] satisfies HelpFact[],

@@ -2,7 +2,7 @@
 import type { Tables } from '~/types/database.types'
 import type { JuryMember } from '~/components/JuryLooks.vue'
 import type { SharePhoto } from '~/composables/useShareLooks'
-import type { RevealBand } from '~/composables/useRunwayResults'
+import type { RevealBand, SeasonReviewQueen } from '~/composables/useRunwayResults'
 import type { RevealItem } from '~/components/RevealStage.vue'
 import type { SummaryBand, SummaryQueen } from '~/components/RunwayVotingSummary.vue'
 
@@ -44,6 +44,8 @@ interface HomeData {
   previousWeek: { runway: OpenRunway, winner: RunwayQueen | null } | null
   /** Bands and queens of the week's runway while it is in voting, for the animated summary */
   votingSummary: { bands: SummaryBand[], queens: SummaryQueen[] }
+  /** Best and worst moment of every queen in the season, only while the grand final is on the runway (DRG-36) */
+  seasonReview: SeasonReviewQueen[]
 }
 
 interface RunwayAction {
@@ -56,7 +58,7 @@ const JURY_STATUSES: readonly string[] = ['runway', 'voting', 'reveal']
 const RUNWAY_COLUMNS ='id, week_number, runway_date, status, top_three_revealed, categories(id, title, intro_text, kind, audience), seasons!inner(status, name, season_rules(kind, week_number))'
 
 const supabase = useSupabaseClient()
-const { loadTopThree, loadWinners, loadBandResult } = useRunwayResults()
+const { loadTopThree, loadWinners, loadBandResult, loadSeasonReview } = useRunwayResults()
 const { participant } = useCurrentParticipant()
 
 /** Categories whose sub-category the signed-in queen has not picked yet: until she does, the Werk Room card only shows the picker */
@@ -83,7 +85,7 @@ const { data, error, refresh } = await useAsyncData('home', async (): Promise<Ho
   const revealRunway = runways.find(runway => runway.status === 'reveal')
   const revealGroup = revealRunway?.categories.find(category => category.kind === 'group')
   const featured = pickWeekRunway(runways)
-  const [topThree, bands, votedRunwayIds, jury, myLooks, myGroup, previousWeek, votingSummary] = await Promise.all([
+  const [topThree, bands, votedRunwayIds, jury, myLooks, myGroup, previousWeek, votingSummary, seasonReview] = await Promise.all([
     // The database returns nothing until the jury reveals the Top 3 of a runway with a group category
     revealRunway ? loadTopThree(revealRunway.id) : [],
     revealGroup ? loadBandResult(revealGroup.id) : [],
@@ -95,9 +97,11 @@ const { data, error, refresh } = await useAsyncData('home', async (): Promise<Ho
     !featured || featured.status === 'werk_room' ? loadPreviousWeek() : null,
     // Loaded together with the status, so the summary has its data the moment the runway opens for voting
     featured?.status === 'voting' ? loadVotingSummary(featured) : { bands: [], queens: [] },
+    // The review of the season is for the grand final's runway stage
+    featured?.status === 'runway' && specialRunwayKind(featured.seasons, featured.week_number) === 'final' ? loadSeasonReview() : [],
   ])
 
-  return { runways, votedRunwayIds, topThree, bands, jury, myLooks, myGroup, previousWeek, votingSummary }
+  return { runways, votedRunwayIds, topThree, bands, jury, myLooks, myGroup, previousWeek, votingSummary, seasonReview }
 })
 
 /**
@@ -473,7 +477,19 @@ function playIntro(): void {
 function closeIntro(): void {
   introOpen.value = false
   contentFading.value = false
+  // The intro that played by itself is followed by the review of the season (grand final)
+  if (reviewAfterIntro) {
+    reviewAfterIntro = false
+    if (hasSeasonReview.value) seasonReviewOpen.value = true
+  }
 }
+
+// Review of the whole season, played after the intro when the grand final reaches the runway (DRG-36)
+const seasonReview = computed(() => (weekRunway.value?.status === 'runway' ? data.value?.seasonReview ?? [] : []))
+const hasSeasonReview = computed(() => seasonReview.value.length > 0)
+const seasonReviewOpen = ref(false)
+/** Only the intro that starts by itself leads to the review; watching it again from the button does not */
+let reviewAfterIntro = false
 
 // Animated summary of the week, played when the runway opens for voting (same pattern as the intro)
 const votingSummary = computed(() => (weekRunway.value?.status === 'voting' ? data.value?.votingSummary ?? null : null))
@@ -505,7 +521,10 @@ watch(
   () => weekRunway.value && { id: weekRunway.value.id, status: weekRunway.value.status },
   (current, previous) => {
     if (!previous || !current || current.id !== previous.id) return
-    if (previous.status === 'werk_room' && current.status === 'runway') playAfterFade(playIntro)
+    if (previous.status === 'werk_room' && current.status === 'runway') {
+      reviewAfterIntro = true
+      playAfterFade(playIntro)
+    }
     else if (previous.status === 'runway' && current.status === 'voting' && hasVotingSummary.value) playAfterFade(playSummary)
   },
 )
@@ -542,6 +561,11 @@ function primaryAction(runway: OpenRunway): RunwayAction | null {
         :special="weekRunway ? specialRunwayKind(weekRunway.seasons, weekRunway.week_number) : null"
         :season-label="weekRunway?.seasons.name.replace(/^temporada\s+/i, '')"
         @close="closeRevealStage"
+      />
+      <SeasonSummary
+        v-if="seasonReviewOpen && hasSeasonReview"
+        :queens="seasonReview"
+        @close="seasonReviewOpen = false"
       />
       <RunwayVotingSummary
         v-if="summaryOpen && votingSummary && weekRunway && primaryAction(weekRunway)"
@@ -702,6 +726,9 @@ function primaryAction(runway: OpenRunway): RunwayAction | null {
       <div v-if="weekRunway.status === 'runway'" class="actions">
         <button type="button" class="btn btn--secondary" @click="playIntro">
           Ver la intro de la pasarela
+        </button>
+        <button v-if="hasSeasonReview" type="button" class="btn btn--secondary" @click="seasonReviewOpen = true">
+          Ver el resumen de la temporada
         </button>
       </div>
 
