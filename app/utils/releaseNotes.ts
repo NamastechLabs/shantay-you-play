@@ -18,6 +18,15 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.23.0',
+    date: '2026-12-18',
+    title: '¿Quién ya votó?',
+    features: [
+      'Mientras la votación está abierta, la página de inicio muestra quién ya ha votado (en verde) y a quién le falta (en gris), con su avatar y su nombre.',
+      'Solo se ve quién ha votado, nunca a quién ha votado cada una: los votos siguen siendo secretos.',
+    ],
+  },
+  {
     version: '0.22.0',
     date: '2026-12-17',
     title: 'El repaso de la temporada',

@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-18
+
 ### Added
 
 - "¿Quién ya votó?" on the homepage while the week is in voting: one pill per queen and judge with avatar and name, green when she has voted and grey when she has not, refreshed every 30 seconds. Special guests and the finalists of a final are not listed and the picks are never exposed. Adds a migration with the `runway_voting_status` function (DRG-39)
