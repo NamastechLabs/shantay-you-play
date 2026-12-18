@@ -5,6 +5,7 @@ import type { SharePhoto } from '~/composables/useShareLooks'
 import type { RevealBand, SeasonReviewQueen } from '~/composables/useRunwayResults'
 import type { RevealItem } from '~/components/RevealStage.vue'
 import type { SummaryBand, SummaryQueen } from '~/components/RunwayVotingSummary.vue'
+import type { VotingPerson } from '~/components/VotingStatusBadges.vue'
 
 interface OpenRunway extends Pick<Tables<'runways'>, 'id' | 'week_number' | 'runway_date' | 'status' | 'top_three_revealed'> {
   categories: Pick<Tables<'categories'>, 'id' | 'title' | 'intro_text' | 'kind' | 'audience'>[]
@@ -46,6 +47,8 @@ interface HomeData {
   votingSummary: { bands: SummaryBand[], queens: SummaryQueen[] }
   /** Best and worst moment of every queen in the season, only while the grand final is on the runway (DRG-36) */
   seasonReview: SeasonReviewQueen[]
+  /** Who has already voted in the week's runway while it is in voting (DRG-39) */
+  votingStatus: VotingPerson[]
 }
 
 interface RunwayAction {
@@ -85,7 +88,7 @@ const { data, error, refresh } = await useAsyncData('home', async (): Promise<Ho
   const revealRunway = runways.find(runway => runway.status === 'reveal')
   const revealGroup = revealRunway?.categories.find(category => category.kind === 'group')
   const featured = pickWeekRunway(runways)
-  const [topThree, bands, votedRunwayIds, jury, myLooks, myGroup, previousWeek, votingSummary, seasonReview] = await Promise.all([
+  const [topThree, bands, votedRunwayIds, jury, myLooks, myGroup, previousWeek, votingSummary, seasonReview, votingStatus] = await Promise.all([
     // The database returns nothing until the jury reveals the Top 3 of a runway with a group category
     revealRunway ? loadTopThree(revealRunway.id) : [],
     revealGroup ? loadBandResult(revealGroup.id) : [],
@@ -99,9 +102,10 @@ const { data, error, refresh } = await useAsyncData('home', async (): Promise<Ho
     featured?.status === 'voting' ? loadVotingSummary(featured) : { bands: [], queens: [] },
     // The review of the season is for the grand final's runway stage
     featured?.status === 'runway' && specialRunwayKind(featured.seasons, featured.week_number) === 'final' ? loadSeasonReview() : [],
+    featured?.status === 'voting' ? loadVotingStatus(featured.id) : [],
   ])
 
-  return { runways, votedRunwayIds, topThree, bands, jury, myLooks, myGroup, previousWeek, votingSummary, seasonReview }
+  return { runways, votedRunwayIds, topThree, bands, jury, myLooks, myGroup, previousWeek, votingSummary, seasonReview, votingStatus }
 })
 
 /**
@@ -275,6 +279,18 @@ async function loadJury(runway: OpenRunway): Promise<JuryMember[]> {
   }))
 }
 
+/** Only who has voted, never the picks: the database function hides the ballots */
+async function loadVotingStatus(runwayId: string): Promise<VotingPerson[]> {
+  const { data: rows, error: statusError } = await supabase.rpc('runway_voting_status', { p_runway_id: runwayId })
+  if (statusError) throw statusError
+  return rows.map(row => ({
+    id: row.participant_id,
+    name: row.drag_name ?? row.name,
+    avatar: row.avatar_url,
+    hasVoted: row.has_voted,
+  }))
+}
+
 async function loadVotedRunwayIds(runways: OpenRunway[]): Promise<string[]> {
   const votingIds = runways.filter(runway => runway.status === 'voting').map(runway => runway.id)
   if (!votingIds.length || !participant.value) return []
@@ -406,6 +422,30 @@ const hidePreparingStatus = computed(() =>
   weekRunway.value?.status === 'werk_room'
   && (countdownRemaining.value === null || countdownRemaining.value >= PREPARING_MESSAGE_THRESHOLD_MS),
 )
+// Who has voted, refreshed while the page stays open in voting (ballots are private, so there is no realtime for them).
+// Special guests vote anonymously and do not see the list.
+const VOTING_STATUS_REFRESH_MS = 30_000
+const votingPeople = ref<VotingPerson[]>([])
+watch(() => data.value?.votingStatus, (people) => {
+  votingPeople.value = people ?? []
+}, { immediate: true })
+const showVotingStatus = computed(() => weekRunway.value?.status === 'voting' && participant.value?.role !== 'invitado' && votingPeople.value.length > 0)
+let votingStatusTimer: ReturnType<typeof setInterval> | undefined
+
+onMounted(() => {
+  votingStatusTimer = setInterval(async () => {
+    const runway = weekRunway.value
+    if (!runway || runway.status !== 'voting' || document.hidden) return
+    try {
+      votingPeople.value = await loadVotingStatus(runway.id)
+    }
+    catch {
+      // The next tick (or the next refresh of the page) tries again
+    }
+  }, VOTING_STATUS_REFRESH_MS)
+})
+onBeforeUnmount(() => clearInterval(votingStatusTimer))
+
 // Whether the signed-in person already cast a ballot in the week's runway (voting only)
 const hasVotedThisWeek = computed(() => !!weekRunway.value && (data.value?.votedRunwayIds.includes(weekRunway.value.id) ?? false))
 const runwayJury = computed(() => (weekRunway.value && JURY_STATUSES.includes(weekRunway.value.status) ? data.value?.jury ?? [] : []))
@@ -621,6 +661,9 @@ function primaryAction(runway: OpenRunway): RunwayAction | null {
               ? 'Las reinas se están preparando en el Werk Room.'
               : 'Las reinas ya están en la pasarela. La votación abrirá pronto.' }}
       </p>
+
+      <!-- Voting: who has already voted (green) and who has not (grey) -->
+      <VotingStatusBadges v-if="showVotingStatus" :people="votingPeople" />
 
       <!-- Werk Room: time left until the runway opens (counts down to its date) -->
       <div v-if="countdownRemaining !== null && weekRunway.status === 'werk_room' && !mustPickSubcategory" class="countdown">

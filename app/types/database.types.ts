@@ -652,6 +652,11 @@ isOneToOne: false
 { Args: { "p_runway_id": string }; Returns: {
               "participant_id": string,"place": number,"total_points": number
             }[]
+                           },
+"runway_voting_status":
+{ Args: { "p_runway_id": string }; Returns: {
+              "avatar_url": string | null,"drag_name": string | null,"has_voted": boolean,"name": string,"participant_id": string,"role": Database["public"]["Enums"]["participant_role"]
+            }[]
                            }
           }
           Enums: {
